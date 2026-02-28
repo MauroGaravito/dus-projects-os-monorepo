@@ -1,5 +1,4 @@
-import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common';
-import { ProjectOwnershipGuard } from './project-ownership.guard';
+import { SetMetadata } from '@nestjs/common';
 
 export const REQUIRE_PROJECT_OWNERSHIP_KEY = 'require_project_ownership';
 
@@ -20,8 +19,5 @@ export type ProjectResolutionSource = {
 const defaultSources: ProjectResolutionSource[] = [{ type: 'projectParam', key: 'id' }];
 
 export function RequireProjectOwnership(sources: ProjectResolutionSource[] = defaultSources) {
-  return applyDecorators(
-    SetMetadata(REQUIRE_PROJECT_OWNERSHIP_KEY, sources),
-    UseGuards(ProjectOwnershipGuard),
-  );
+  return SetMetadata(REQUIRE_PROJECT_OWNERSHIP_KEY, sources);
 }

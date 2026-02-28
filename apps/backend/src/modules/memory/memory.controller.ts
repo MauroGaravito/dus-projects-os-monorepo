@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { PhaseType, UserRole } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
 import { Roles } from '../../auth/roles.decorator';
 import { RequireProjectOwnership } from '../../common/access/project-ownership.decorator';
 import { CreateMemoryDto } from './dto/create-memory.dto';
@@ -18,14 +19,14 @@ export class MemoryController {
   @Post()
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectBody', key: 'project_id' }])
-  create(@Body() body: CreateMemoryDto) {
-    return this.memoryService.create(body);
+  create(@Body() body: CreateMemoryDto, @Req() req: { user?: AuthUser }) {
+    return this.memoryService.create(body, req.user?.userId ?? '');
   }
 
   @Delete(':id')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'memoryParam', key: 'id' }])
-  delete(@Param('id') id: string) {
-    return this.memoryService.delete(id);
+  delete(@Param('id') id: string, @Req() req: { user?: AuthUser }) {
+    return this.memoryService.delete(id, req.user?.userId ?? '');
   }
 }

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
 import { AccessModule } from './common/access/access.module';
+import { ProjectScopedMutationGuard } from './common/access/project-scoped-mutation.guard';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { ApprovalModule } from './modules/approval/approval.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -49,6 +50,7 @@ import { configuration } from './config/configuration';
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: ProjectScopedMutationGuard },
   ],
 })
 export class AppModule {}

@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
 import { Roles } from '../../auth/roles.decorator';
 import { RequireProjectOwnership } from '../../common/access/project-ownership.decorator';
 import { MilestoneService } from './milestone.service';
@@ -13,11 +14,11 @@ export class MilestoneController {
   @Post()
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectBody', key: 'project_id' }])
-  create(@Body() body: CreateMilestoneDto) {
+  create(@Body() body: CreateMilestoneDto, @Req() req: { user?: AuthUser }) {
     return this.milestoneService.create({
       ...body,
       target_date: body.target_date ? new Date(body.target_date) : undefined,
-    });
+    }, req.user?.userId ?? '');
   }
 
   @Get()
@@ -28,34 +29,34 @@ export class MilestoneController {
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'milestoneParam', key: 'id' }])
-  update(@Param('id') id: string, @Body() body: UpdateMilestoneDto) {
+  update(@Param('id') id: string, @Body() body: UpdateMilestoneDto, @Req() req: { user?: AuthUser }) {
     return this.milestoneService.update(id, {
       name: body.name,
       description: body.description,
       target_date: body.target_date ? new Date(body.target_date) : undefined,
       notes: body.notes,
       phase_id: body.phase_id,
-    });
+    }, req.user?.userId ?? '');
   }
 
   @Post(':id/complete')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'milestoneParam', key: 'id' }])
-  complete(@Param('id') id: string, @Body() body: CompletePhaseDto) {
-    return this.milestoneService.complete(id, body?.completion_notes);
+  complete(@Param('id') id: string, @Body() body: CompletePhaseDto, @Req() req: { user?: AuthUser }) {
+    return this.milestoneService.complete(id, body?.completion_notes, req.user?.userId ?? '');
   }
 
   @Post(':id/block')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'milestoneParam', key: 'id' }])
-  block(@Param('id') id: string, @Body() body: PhaseReasonDto) {
-    return this.milestoneService.block(id, body.reason);
+  block(@Param('id') id: string, @Body() body: PhaseReasonDto, @Req() req: { user?: AuthUser }) {
+    return this.milestoneService.block(id, body.reason, req.user?.userId ?? '');
   }
 
   @Post(':id/unblock')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'milestoneParam', key: 'id' }])
-  unblock(@Param('id') id: string) {
-    return this.milestoneService.unblock(id);
+  unblock(@Param('id') id: string, @Req() req: { user?: AuthUser }) {
+    return this.milestoneService.unblock(id, req.user?.userId ?? '');
   }
 }

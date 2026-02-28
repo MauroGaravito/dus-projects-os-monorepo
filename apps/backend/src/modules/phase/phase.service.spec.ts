@@ -26,15 +26,20 @@ describe('PhaseService', () => {
   const approvalService = {
     hasPendingApprovalsForPhase: jest.fn(),
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+  };
 
   const service = new PhaseService(
     prisma as any,
     milestoneService as any,
     approvalService as any,
+    accessPolicy as any,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
     prisma.$transaction.mockImplementation(async (arg: unknown) => {
       if (typeof arg === 'function') {
         return arg({
@@ -50,7 +55,7 @@ describe('PhaseService', () => {
   it('throws 404 when phase not found', async () => {
     prisma.phase.findUnique.mockResolvedValue(null);
 
-    await expect(service.activate('ph1')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.activate('ph1', 'u1')).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('rejects activation when project is not ACTIVE', async () => {
@@ -62,7 +67,7 @@ describe('PhaseService', () => {
     });
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.DRAFT });
 
-    await expect(service.activate('ph1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.activate('ph1', 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects activation when previous phase not completed', async () => {
@@ -79,7 +84,7 @@ describe('PhaseService', () => {
     });
     prisma.phase.count.mockResolvedValue(0);
 
-    await expect(service.activate('ph2')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.activate('ph2', 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('activates phase when valid', async () => {
@@ -94,15 +99,15 @@ describe('PhaseService', () => {
     prisma.phase.update.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.ACTIVE });
     prisma.project.update.mockResolvedValue({ project_id: 'p1', phase: PhaseType.IDEA });
 
-    await service.activate('ph1');
+    await service.activate('ph1', 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph1' },
-      data: { status: PhaseStatus.ACTIVE },
+      data: { status: PhaseStatus.ACTIVE, updated_by: 'u1' },
     });
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
-      data: { phase: PhaseType.IDEA },
+      data: { phase: PhaseType.IDEA, updated_by: 'u1' },
     });
   });
 
@@ -124,7 +129,7 @@ describe('PhaseService', () => {
     prisma.project.update.mockResolvedValue({ project_id: 'p1', phase: PhaseType.ANALYSIS });
     prisma.analysis.create.mockResolvedValue({ analysis_id: 'a1', project_id: 'p1' });
 
-    await service.activate('ph2');
+    await service.activate('ph2', 'u1');
 
     expect(prisma.analysis.create).toHaveBeenCalledWith({
       data: {
@@ -147,7 +152,7 @@ describe('PhaseService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.phase.count.mockResolvedValue(1);
 
-    await expect(service.activate('ph1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.activate('ph1', 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('blocks phase with reason', async () => {
@@ -161,16 +166,16 @@ describe('PhaseService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.phase.update.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.BLOCKED });
 
-    await service.block('ph1', 'blocked');
+    await service.block('ph1', 'blocked', 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph1' },
-      data: { status: PhaseStatus.BLOCKED, notes: '[BLOCK] blocked' },
+      data: { status: PhaseStatus.BLOCKED, notes: '[BLOCK] blocked', updated_by: 'u1' },
     });
   });
 
   it('rejects block without reason', async () => {
-    await expect(service.block('ph1', '')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.block('ph1', '', 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('unblocks phase from BLOCKED', async () => {
@@ -184,16 +189,16 @@ describe('PhaseService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.phase.update.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.ACTIVE });
 
-    await service.unblock('ph1', 'resolved');
+    await service.unblock('ph1', 'resolved', 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph1' },
-      data: { status: PhaseStatus.ACTIVE, notes: '[BLOCK] blocked\n[UNBLOCK] resolved' },
+      data: { status: PhaseStatus.ACTIVE, notes: '[BLOCK] blocked\n[UNBLOCK] resolved', updated_by: 'u1' },
     });
   });
 
   it('rejects unblock without reason', async () => {
-    await expect(service.unblock('ph1', '')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.unblock('ph1', '', 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects completion when milestones are open', async () => {
@@ -209,7 +214,7 @@ describe('PhaseService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     milestoneService.hasOpenMilestones.mockResolvedValue(true);
 
-    await expect(service.complete('ph1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.complete('ph1', undefined, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects completion when approvals are pending', async () => {
@@ -226,7 +231,7 @@ describe('PhaseService', () => {
     milestoneService.hasOpenMilestones.mockResolvedValue(false);
     approvalService.hasPendingApprovalsForPhase.mockResolvedValue(true);
 
-    await expect(service.complete('ph1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.complete('ph1', undefined, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects completion when required fields are missing', async () => {
@@ -243,7 +248,7 @@ describe('PhaseService', () => {
     milestoneService.hasOpenMilestones.mockResolvedValue(false);
     approvalService.hasPendingApprovalsForPhase.mockResolvedValue(false);
 
-    await expect(service.complete('ph1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.complete('ph1', undefined, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects completion when ANALYSIS fields are missing', async () => {
@@ -261,7 +266,7 @@ describe('PhaseService', () => {
     milestoneService.hasOpenMilestones.mockResolvedValue(false);
     approvalService.hasPendingApprovalsForPhase.mockResolvedValue(false);
 
-    await expect(service.complete('ph2')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.complete('ph2', undefined, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('completes ANALYSIS phase when required fields exist', async () => {
@@ -281,11 +286,11 @@ describe('PhaseService', () => {
     prisma.analysis.findUnique.mockResolvedValue({ analysis_id: 'a1', project_id: 'p1' });
     prisma.phase.update.mockResolvedValue({ phase_id: 'ph2', status: PhaseStatus.COMPLETED });
 
-    await service.complete('ph2');
+    await service.complete('ph2', undefined, 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph2' },
-      data: { status: PhaseStatus.COMPLETED },
+      data: { status: PhaseStatus.COMPLETED, updated_by: 'u1' },
     });
   });
 
@@ -304,11 +309,11 @@ describe('PhaseService', () => {
     approvalService.hasPendingApprovalsForPhase.mockResolvedValue(false);
     prisma.phase.update.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.COMPLETED });
 
-    await service.complete('ph1');
+    await service.complete('ph1', undefined, 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph1' },
-      data: { status: PhaseStatus.COMPLETED },
+      data: { status: PhaseStatus.COMPLETED, updated_by: 'u1' },
     });
   });
 
@@ -320,7 +325,7 @@ describe('PhaseService', () => {
     });
 
     await expect(
-      service.updateIdeaFields('ph2', { problem_statement: 'p' }),
+      service.updateIdeaFields('ph2', { problem_statement: 'p' }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -333,7 +338,7 @@ describe('PhaseService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', phase: PhaseType.ANALYSIS });
 
     await expect(
-      service.updateIdeaFields('ph1', { problem_statement: 'p' }),
+      service.updateIdeaFields('ph1', { problem_statement: 'p' }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -351,7 +356,7 @@ describe('PhaseService', () => {
     });
 
     await expect(
-      service.updateIdeaFields('ph1', { problem_statement: 'p' }),
+      service.updateIdeaFields('ph1', { problem_statement: 'p' }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -373,7 +378,7 @@ describe('PhaseService', () => {
       problem_statement: 'p',
       initial_idea: 'i',
       early_risks: 'r',
-    });
+    }, 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph1' },
@@ -381,6 +386,7 @@ describe('PhaseService', () => {
         problem_statement: 'p',
         initial_idea: 'i',
         early_risks: 'r',
+        updated_by: 'u1',
       },
     });
   });
@@ -403,7 +409,7 @@ describe('PhaseService', () => {
       problem_statement: 'p',
       initial_idea: 'i',
       early_risks: 'r',
-    });
+    }, 'u1');
 
     expect(prisma.phase.update).toHaveBeenCalledWith({
       where: { phase_id: 'ph1' },
@@ -411,6 +417,7 @@ describe('PhaseService', () => {
         problem_statement: 'p',
         initial_idea: 'i',
         early_risks: 'r',
+        updated_by: 'u1',
       },
     });
   });
@@ -429,7 +436,8 @@ describe('PhaseService', () => {
     });
 
     await expect(
-      service.updateIdeaFields('ph1', { problem_statement: 'p' }),
+      service.updateIdeaFields('ph1', { problem_statement: 'p' }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+

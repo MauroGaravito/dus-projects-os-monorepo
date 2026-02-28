@@ -11,12 +11,17 @@ import {
   PhaseStatus,
   PhaseType,
   ProjectState,
+  UserRole,
 } from '@prisma/client';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class ApprovalService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   private readonly approvalPhaseMap: Record<ApprovalType, PhaseType> = {
     [ApprovalType.GO_NO_GO]: PhaseType.ANALYSIS,
@@ -31,7 +36,11 @@ export class ApprovalService {
     phase_id: string;
     approval_type: ApprovalType;
     requested_by?: string;
-  }, actorUserId?: string) {
+  }, actorUserId: string) {
+    if (!actorUserId) {
+      throw new BadRequestException('Actor is required');
+    }
+    await this.accessPolicy.assertCanMutateProject(data.project_id, { userId: actorUserId });
     const project = await this.prisma.project.findUnique({ where: { project_id: data.project_id } });
     if (!project) {
       throw new NotFoundException('Project not found');
@@ -92,9 +101,13 @@ export class ApprovalService {
   async request(
     approvalId: string,
     data: { request_summary: string; snapshot_data: any; requested_by?: string },
-    actorUserId?: string,
+    actorUserId: string,
   ) {
+    if (!actorUserId) {
+      throw new BadRequestException('Actor is required');
+    }
     const approval = await this.getById(approvalId);
+    await this.accessPolicy.assertCanMutateProject(approval.project_id, { userId: actorUserId });
     if (approval.status !== ApprovalStatus.DRAFT) {
       throw new BadRequestException('Approval is not in Draft');
     }
@@ -120,13 +133,20 @@ export class ApprovalService {
     });
   }
 
-  async approve(approvalId: string, data: { decided_by?: string; decision_comment?: string }, actorUserId?: string) {
+  async approve(approvalId: string, data: { decided_by?: string; decision_comment?: string }, actorUserId: string) {
     const approval = await this.getById(approvalId);
     if (approval.status !== ApprovalStatus.REQUESTED) {
       throw new BadRequestException('Approval is not Requested');
     }
     if (!actorUserId) {
       throw new BadRequestException('Decided by is required');
+    }
+    const actor = await this.prisma.user.findUnique({
+      where: { user_id: actorUserId },
+      select: { role: true, is_active: true },
+    });
+    if (!actor || !actor.is_active || actor.role !== UserRole.ADMIN) {
+      throw new BadRequestException('Admin actor is required');
     }
 
     await this.ensureProjectOpen(approval.project_id);
@@ -143,13 +163,20 @@ export class ApprovalService {
     });
   }
 
-  async reject(approvalId: string, data: { decided_by?: string; decision_comment: string }, actorUserId?: string) {
+  async reject(approvalId: string, data: { decided_by?: string; decision_comment: string }, actorUserId: string) {
     const approval = await this.getById(approvalId);
     if (approval.status !== ApprovalStatus.REQUESTED) {
       throw new BadRequestException('Approval is not Requested');
     }
     if (!data.decision_comment || !actorUserId) {
       throw new BadRequestException('Decision comment and decided by are required');
+    }
+    const actor = await this.prisma.user.findUnique({
+      where: { user_id: actorUserId },
+      select: { role: true, is_active: true },
+    });
+    if (!actor || !actor.is_active || actor.role !== UserRole.ADMIN) {
+      throw new BadRequestException('Admin actor is required');
     }
 
     await this.ensureProjectOpen(approval.project_id);
@@ -166,8 +193,12 @@ export class ApprovalService {
     });
   }
 
-  async cancel(approvalId: string, data?: { reason?: string }) {
+  async cancel(approvalId: string, data: { reason?: string } | undefined, actorUserId: string) {
+    if (!actorUserId) {
+      throw new BadRequestException('Actor is required');
+    }
     const approval = await this.getById(approvalId);
+    await this.accessPolicy.assertCanMutateProject(approval.project_id, { userId: actorUserId });
     if (
       approval.status !== ApprovalStatus.DRAFT &&
       approval.status !== ApprovalStatus.REQUESTED

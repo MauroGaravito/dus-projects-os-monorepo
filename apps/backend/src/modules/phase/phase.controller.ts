@@ -14,34 +14,34 @@ export class PhaseController {
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'phaseParam', key: 'id' }])
   activate(@Param('id') id: string, @Req() req: { user?: AuthUser }) {
-    return this.phaseService.activate(id, req.user?.userId);
+    return this.phaseService.activate(id, req.user?.userId ?? '');
   }
 
   @Post(':id/complete')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'phaseParam', key: 'id' }])
   complete(@Param('id') id: string, @Body() body: CompletePhaseDto, @Req() req: { user?: AuthUser }) {
-    return this.phaseService.complete(id, body?.completion_notes, req.user?.userId);
+    return this.phaseService.complete(id, body?.completion_notes, req.user?.userId ?? '');
   }
 
   @Post(':id/block')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'phaseParam', key: 'id' }])
   block(@Param('id') id: string, @Body() body: PhaseReasonDto, @Req() req: { user?: AuthUser }) {
-    return this.phaseService.block(id, body.reason, req.user?.userId);
+    return this.phaseService.block(id, body.reason, req.user?.userId ?? '');
   }
 
   @Post(':id/unblock')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'phaseParam', key: 'id' }])
   unblock(@Param('id') id: string, @Body() body: PhaseReasonDto, @Req() req: { user?: AuthUser }) {
-    return this.phaseService.unblock(id, body.reason, req.user?.userId);
+    return this.phaseService.unblock(id, body.reason, req.user?.userId ?? '');
   }
 
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'phaseParam', key: 'id' }])
   updatePhaseFields(@Param('id') id: string, @Body() body: UpdatePhaseFieldsDto, @Req() req: { user?: AuthUser }) {
-    return this.phaseService.updatePhaseFields(id, body ?? {}, req.user?.userId);
+    return this.phaseService.updatePhaseFields(id, body ?? {}, req.user?.userId ?? '');
   }
 }

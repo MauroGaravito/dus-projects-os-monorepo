@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MemoryType, PhaseType, Prisma } from '@prisma/client';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateMemoryDto } from './dto/create-memory.dto';
 
@@ -13,7 +14,10 @@ const PHASE_ORDER: PhaseType[] = [
 
 @Injectable()
 export class MemoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   async list(projectId: string, phase?: PhaseType) {
     return this.prisma.projectMemory.findMany({
@@ -26,7 +30,11 @@ export class MemoryService {
     });
   }
 
-  async create(dto: CreateMemoryDto) {
+  async create(dto: CreateMemoryDto, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
+    await this.accessPolicy.assertCanMutateProject(dto.project_id, { userId: actorId });
     await this.ensureProject(dto.project_id);
     return this.prisma.projectMemory.create({
       data: {
@@ -39,11 +47,15 @@ export class MemoryService {
     });
   }
 
-  async delete(id: string) {
+  async delete(id: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const memory = await this.prisma.projectMemory.findUnique({ where: { id } });
     if (!memory) {
       throw new NotFoundException('Memory not found');
     }
+    await this.accessPolicy.assertCanMutateProject(memory.project_id, { userId: actorId });
     await this.prisma.projectMemory.delete({ where: { id } });
     return { deleted: true };
   }

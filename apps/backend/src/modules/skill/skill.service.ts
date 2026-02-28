@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AiDecisionStyle, AiProfile, AiVerbosity, MemoryType, PhaseType, Prisma, ProjectState, Skill } from '@prisma/client';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { AiProfileService } from '../ai-profile/ai-profile.service';
@@ -16,6 +17,7 @@ export class SkillService {
     private readonly phaseAiService: PhaseAiService,
     private readonly memoryService: MemoryService,
     private readonly aiProfileService: AiProfileService,
+    private readonly accessPolicy: ProjectAccessPolicy,
   ) {}
 
   async listSkills(phase?: PhaseType) {
@@ -50,7 +52,11 @@ export class SkillService {
     });
   }
 
-  async executeSkill(skillId: string, dto: ExecuteSkillDto, userId?: string) {
+  async executeSkill(skillId: string, dto: ExecuteSkillDto, userId: string) {
+    if (!userId) {
+      throw new BadRequestException('Actor is required');
+    }
+    await this.accessPolicy.assertCanMutateProject(dto.project_id, { userId });
     const startedAt = Date.now();
     const skill = await this.getSkill(skillId);
 

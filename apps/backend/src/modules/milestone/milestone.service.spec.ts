@@ -18,11 +18,15 @@ describe('MilestoneService', () => {
       update: jest.fn(),
     },
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+  };
 
-  const service = new MilestoneService(prisma as any);
+  const service = new MilestoneService(prisma as any, accessPolicy as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
   });
 
   it('returns true when there are open milestones', async () => {
@@ -59,7 +63,7 @@ describe('MilestoneService', () => {
       phase_id: 'ph1',
       phase_type: PhaseType.IDEA,
       name: 'Milestone',
-    });
+    }, 'u1');
 
     expect(prisma.milestone.create).toHaveBeenCalled();
   });
@@ -76,7 +80,7 @@ describe('MilestoneService', () => {
     prisma.phase.findUnique.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.ACTIVE });
     prisma.milestone.update.mockResolvedValue({ milestone_id: 'm1', status: MilestoneStatus.COMPLETED });
 
-    await service.complete('m1');
+    await service.complete('m1', undefined, 'u1');
 
     expect(prisma.milestone.update).toHaveBeenCalled();
   });
@@ -92,11 +96,11 @@ describe('MilestoneService', () => {
     prisma.phase.findUnique.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.ACTIVE });
     prisma.milestone.update.mockResolvedValue({ milestone_id: 'm1', status: MilestoneStatus.BLOCKED });
 
-    await service.block('m1', 'blocked');
+    await service.block('m1', 'blocked', 'u1');
 
     expect(prisma.milestone.update).toHaveBeenCalledWith({
       where: { milestone_id: 'm1' },
-      data: { status: MilestoneStatus.BLOCKED, blocked_reason: 'blocked' },
+      data: { status: MilestoneStatus.BLOCKED, blocked_reason: 'blocked', updated_by: 'u1' },
     });
   });
 
@@ -111,11 +115,11 @@ describe('MilestoneService', () => {
     prisma.phase.findUnique.mockResolvedValue({ phase_id: 'ph1', status: PhaseStatus.ACTIVE });
     prisma.milestone.update.mockResolvedValue({ milestone_id: 'm1', status: MilestoneStatus.PENDING });
 
-    await service.unblock('m1');
+    await service.unblock('m1', 'u1');
 
     expect(prisma.milestone.update).toHaveBeenCalledWith({
       where: { milestone_id: 'm1' },
-      data: { status: MilestoneStatus.PENDING, blocked_reason: null },
+      data: { status: MilestoneStatus.PENDING, blocked_reason: null, updated_by: 'u1' },
     });
   });
 
@@ -136,7 +140,7 @@ describe('MilestoneService', () => {
     });
     prisma.milestone.update.mockResolvedValue({ milestone_id: 'm1' });
 
-    await service.update('m1', { name: 'New name', notes: 'Notes' });
+    await service.update('m1', { name: 'New name', notes: 'Notes' }, 'u1');
 
     expect(prisma.milestone.update).toHaveBeenCalledWith({
       where: { milestone_id: 'm1' },
@@ -147,12 +151,13 @@ describe('MilestoneService', () => {
         notes: 'Notes',
         phase_id: 'ph1',
         phase_type: PhaseType.IDEA,
+        updated_by: 'u1',
       },
     });
   });
 
   it('rejects update when nothing to update', async () => {
-    await expect(service.update('m1', {})).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update('m1', {}, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('lists milestones by project', async () => {

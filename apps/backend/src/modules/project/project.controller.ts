@@ -112,34 +112,34 @@ export class ProjectController {
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
   activate(@Param('id') id: string, @Req() req: RequestUser) {
-    return this.projectFlowService.transition(id, 'activate', undefined, req.user?.userId);
+    return this.projectFlowService.transition(id, 'activate', undefined, req.user?.userId ?? '');
   }
 
   @Post(':id/hold')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
   hold(@Param('id') id: string, @Body() body: ProjectTransitionDto, @Req() req: RequestUser) {
-    return this.projectFlowService.transition(id, 'hold', body.reason, req.user?.userId);
+    return this.projectFlowService.transition(id, 'hold', body.reason, req.user?.userId ?? '');
   }
 
   @Post(':id/resume')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
   resume(@Param('id') id: string, @Req() req: RequestUser) {
-    return this.projectFlowService.transition(id, 'resume', undefined, req.user?.userId);
+    return this.projectFlowService.transition(id, 'resume', undefined, req.user?.userId ?? '');
   }
 
   @Post(':id/cancel')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
   cancel(@Param('id') id: string, @Body() body: ProjectTransitionDto, @Req() req: RequestUser) {
-    return this.projectFlowService.transition(id, 'cancel', body.reason, req.user?.userId);
+    return this.projectFlowService.transition(id, 'cancel', body.reason, req.user?.userId ?? '');
   }
 
   @Post(':id/close')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
   close(@Param('id') id: string, @Body() body: ProjectTransitionDto, @Req() req: RequestUser) {
-    return this.projectFlowService.transition(id, 'close', body.reason, req.user?.userId);
+    return this.projectFlowService.transition(id, 'close', body.reason, req.user?.userId ?? '');
   }
 }

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ProjectState } from '@prisma/client';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ApprovalService } from '../approval/approval.service';
 import { PhaseService } from '../phase/phase.service';
@@ -25,9 +26,14 @@ export class ProjectFlowService {
     private readonly prisma: PrismaService,
     private readonly phaseService: PhaseService,
     private readonly approvalService: ApprovalService,
+    private readonly accessPolicy: ProjectAccessPolicy,
   ) {}
 
-  async transition(projectId: string, action: ProjectAction, reason?: string, actorId?: string) {
+  async transition(projectId: string, action: ProjectAction, reason: string | undefined, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
+    await this.accessPolicy.assertCanMutateProject(projectId, { userId: actorId });
     const project = await this.prisma.project.findUnique({
       where: { project_id: projectId },
     });

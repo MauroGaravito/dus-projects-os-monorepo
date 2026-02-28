@@ -18,7 +18,7 @@ describe('MemoryController (e2e-min)', () => {
       phase: PhaseType.BUILD,
       memory_type: MemoryType.OPERATIONAL,
       content: { skill: 'x' },
-    });
+    }, { user: { userId: 'u1' } });
     expect(service.create).toHaveBeenCalled();
     expect(result.id).toBe('m1');
   });

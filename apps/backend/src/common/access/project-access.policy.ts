@@ -12,7 +12,23 @@ export class ProjectAccessPolicy {
       throw new NotFoundException('Project not found');
     }
 
-    if (user?.role === UserRole.ADMIN) {
+    if (!user?.userId) {
+      throw new ForbiddenException('Not allowed to mutate this project');
+    }
+
+    let role = user.role;
+    if (!role) {
+      const dbUser = await this.prisma.user.findUnique({
+        where: { user_id: user.userId },
+        select: { role: true, is_active: true },
+      });
+      if (!dbUser || !dbUser.is_active) {
+        throw new ForbiddenException('Not allowed to mutate this project');
+      }
+      role = dbUser.role;
+    }
+
+    if (role === UserRole.ADMIN) {
       return;
     }
 
@@ -24,7 +40,7 @@ export class ProjectAccessPolicy {
       throw new NotFoundException('Project not found');
     }
 
-    const isOwner = user?.role === UserRole.OWNER && !!user.userId && user.userId === project.owner_id;
+    const isOwner = role === UserRole.OWNER && user.userId === project.owner_id;
     if (!isOwner) {
       throw new ForbiddenException('Not allowed to mutate this project');
     }

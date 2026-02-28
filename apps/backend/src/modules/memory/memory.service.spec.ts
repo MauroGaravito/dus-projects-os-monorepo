@@ -13,12 +13,16 @@ describe('MemoryService', () => {
       delete: jest.fn(),
     },
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+  };
 
-  const service = new MemoryService(prisma as any);
+  const service = new MemoryService(prisma as any, accessPolicy as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1' });
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
   });
 
   it('creates memory with auto summary when summary missing', async () => {
@@ -28,7 +32,7 @@ describe('MemoryService', () => {
       phase: PhaseType.ANALYSIS,
       memory_type: MemoryType.OPERATIONAL,
       content: { a: 1 },
-    });
+    }, 'u1');
     expect(prisma.projectMemory.create).toHaveBeenCalled();
   });
 

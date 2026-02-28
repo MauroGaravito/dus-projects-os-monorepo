@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+﻿import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ApprovalStatus, ApprovalType, AnalysisDecision, PhaseStatus, PhaseType, ProjectState } from '@prisma/client';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ApprovalService } from '../approval/approval.service';
 import { MilestoneService } from '../milestone/milestone.service';
@@ -18,6 +19,7 @@ export class PhaseService {
     private readonly prisma: PrismaService,
     private readonly milestoneService: MilestoneService,
     private readonly approvalService: ApprovalService,
+    private readonly accessPolicy: ProjectAccessPolicy,
   ) {}
 
   async hasInitialPhase(projectId: string) {
@@ -37,11 +39,15 @@ export class PhaseService {
     return build?.status === PhaseStatus.COMPLETED;
   }
 
-  async activate(phaseId: string, actorId?: string) {
+  async activate(phaseId: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const phase = await this.prisma.phase.findUnique({ where: { phase_id: phaseId } });
     if (!phase) {
       throw new NotFoundException('Phase not found');
     }
+    await this.accessPolicy.assertCanMutateProject(phase.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: phase.project_id } });
     if (!project || project.state !== ProjectState.ACTIVE) {
@@ -133,7 +139,10 @@ export class PhaseService {
     return updatedPhase;
   }
 
-  async block(phaseId: string, reason: string, actorId?: string) {
+  async block(phaseId: string, reason: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (!reason) {
       throw new BadRequestException('Block reason required');
     }
@@ -142,6 +151,7 @@ export class PhaseService {
     if (!phase) {
       throw new NotFoundException('Phase not found');
     }
+    await this.accessPolicy.assertCanMutateProject(phase.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: phase.project_id } });
     if (!project || project.state !== ProjectState.ACTIVE) {
@@ -160,7 +170,10 @@ export class PhaseService {
     });
   }
 
-  async unblock(phaseId: string, reason?: string, actorId?: string) {
+  async unblock(phaseId: string, reason: string | undefined, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (!reason) {
       throw new BadRequestException('Unblock reason required');
     }
@@ -169,6 +182,7 @@ export class PhaseService {
     if (!phase) {
       throw new NotFoundException('Phase not found');
     }
+    await this.accessPolicy.assertCanMutateProject(phase.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: phase.project_id } });
     if (!project || project.state !== ProjectState.ACTIVE) {
@@ -187,11 +201,15 @@ export class PhaseService {
     });
   }
 
-  async complete(phaseId: string, completionNotes?: string, actorId?: string) {
+  async complete(phaseId: string, completionNotes: string | undefined, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const phase = await this.prisma.phase.findUnique({ where: { phase_id: phaseId } });
     if (!phase) {
       throw new NotFoundException('Phase not found');
     }
+    await this.accessPolicy.assertCanMutateProject(phase.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: phase.project_id } });
     if (!project || project.state !== ProjectState.ACTIVE) {
@@ -291,8 +309,11 @@ export class PhaseService {
       implementation_notes?: string;
       change_log?: string;
     },
-    actorId?: string,
+    actorId: string,
   ) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const isIdeaUpdate =
       data.problem_statement !== undefined ||
       data.initial_idea !== undefined ||
@@ -316,6 +337,7 @@ export class PhaseService {
     if (!phase) {
       throw new NotFoundException('Phase not found');
     }
+    await this.accessPolicy.assertCanMutateProject(phase.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: phase.project_id } });
     if (!project) {
@@ -450,7 +472,7 @@ export class PhaseService {
       initial_idea?: string;
       early_risks?: string;
     },
-    actorId?: string,
+    actorId: string,
   ) {
     return this.updatePhaseFields(phaseId, data, actorId);
   }
@@ -459,3 +481,4 @@ export class PhaseService {
     return actorId ? { updated_by: actorId } : {};
   }
 }
+

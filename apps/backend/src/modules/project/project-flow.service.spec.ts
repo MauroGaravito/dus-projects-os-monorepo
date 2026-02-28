@@ -16,27 +16,38 @@ describe('ProjectFlowService', () => {
   const approvalService = {
     hasPendingApprovals: jest.fn(),
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+  };
 
   const service = new ProjectFlowService(
     prisma as any,
     phaseService as any,
     approvalService as any,
+    accessPolicy as any,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
   });
 
   it('throws 404 when project does not exist', async () => {
     prisma.project.findUnique.mockResolvedValue(null);
 
-    await expect(service.transition('p1', 'activate')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.transition('p1', 'activate', undefined, 'u1')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('fails when actor is missing', async () => {
+    await expect(service.transition('p1', 'activate', undefined, '')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it('rejects invalid transition', async () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.CLOSED });
 
-    await expect(service.transition('p1', 'cancel', 'reason')).rejects.toBeInstanceOf(
+    await expect(service.transition('p1', 'cancel', 'reason', 'u1')).rejects.toBeInstanceOf(
       ConflictException,
     );
   });
@@ -52,11 +63,11 @@ describe('ProjectFlowService', () => {
     phaseService.hasInitialPhase.mockResolvedValue(true);
     prisma.project.update.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
 
-    await service.transition('p1', 'activate');
+    await service.transition('p1', 'activate', undefined, 'u1');
 
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
-      data: { state: ProjectState.ACTIVE, is_standby: false },
+      data: { state: ProjectState.ACTIVE, is_standby: false, updated_by: 'u1' },
     });
   });
 
@@ -69,7 +80,7 @@ describe('ProjectFlowService', () => {
       owner_id: 'u1',
     });
 
-    await expect(service.transition('p1', 'activate')).rejects.toBeInstanceOf(
+    await expect(service.transition('p1', 'activate', undefined, 'u1')).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
@@ -78,29 +89,29 @@ describe('ProjectFlowService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.project.update.mockResolvedValue({ project_id: 'p1', state: ProjectState.ON_HOLD });
 
-    await service.transition('p1', 'hold', 'pause');
+    await service.transition('p1', 'hold', 'pause', 'u1');
 
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
-      data: { state: ProjectState.ON_HOLD, is_standby: true },
+      data: { state: ProjectState.ON_HOLD, is_standby: true, updated_by: 'u1' },
     });
   });
 
   it('rejects hold without reason', async () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
 
-    await expect(service.transition('p1', 'hold')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.transition('p1', 'hold', undefined, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('resumes project from ON_HOLD', async () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ON_HOLD });
     prisma.project.update.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
 
-    await service.transition('p1', 'resume');
+    await service.transition('p1', 'resume', undefined, 'u1');
 
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
-      data: { state: ProjectState.ACTIVE, is_standby: false },
+      data: { state: ProjectState.ACTIVE, is_standby: false, updated_by: 'u1' },
     });
   });
 
@@ -108,7 +119,7 @@ describe('ProjectFlowService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.project.update.mockResolvedValue({ project_id: 'p1', state: ProjectState.CANCELLED });
 
-    await service.transition('p1', 'cancel', 'cancel');
+    await service.transition('p1', 'cancel', 'cancel', 'u1');
 
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
@@ -116,6 +127,7 @@ describe('ProjectFlowService', () => {
         state: ProjectState.CANCELLED,
         is_cancelled: true,
         cancelled_reason: 'cancel',
+        updated_by: 'u1',
       },
     });
   });
@@ -126,7 +138,7 @@ describe('ProjectFlowService', () => {
     approvalService.hasPendingApprovals.mockResolvedValue(false);
     prisma.project.update.mockResolvedValue({ project_id: 'p1', state: ProjectState.CLOSED });
 
-    await service.transition('p1', 'close', 'done');
+    await service.transition('p1', 'close', 'done', 'u1');
 
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
@@ -134,6 +146,7 @@ describe('ProjectFlowService', () => {
         state: ProjectState.CLOSED,
         is_closed: true,
         closed_reason: 'done',
+        updated_by: 'u1',
       },
     });
   });
@@ -143,7 +156,7 @@ describe('ProjectFlowService', () => {
     phaseService.isBuildPhaseCompleted.mockResolvedValue(true);
     approvalService.hasPendingApprovals.mockResolvedValue(true);
 
-    await expect(service.transition('p1', 'close', 'done')).rejects.toBeInstanceOf(
+    await expect(service.transition('p1', 'close', 'done', 'u1')).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });

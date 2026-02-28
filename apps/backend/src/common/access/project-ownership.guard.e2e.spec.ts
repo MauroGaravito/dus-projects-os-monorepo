@@ -16,9 +16,12 @@ describe('ProjectOwnershipGuard (e2e-min)', () => {
     milestone: { findUnique: jest.fn() },
     projectMemory: { findUnique: jest.fn() },
   };
+  const resolver = {
+    resolveProjectId: jest.fn(),
+  };
 
   const policy = new ProjectAccessPolicy(prisma as any);
-  const guard = new ProjectOwnershipGuard(reflector, prisma as any, policy);
+  const guard = new ProjectOwnershipGuard(reflector, resolver as any, policy);
 
   const makeContext = (user: { userId?: string; role?: UserRole }, projectId = 'p1') =>
     ({
@@ -38,6 +41,7 @@ describe('ProjectOwnershipGuard (e2e-min)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     reflector.getAllAndOverride = jest.fn().mockReturnValue([{ type: 'projectParam', key: 'id' }]);
+    resolver.resolveProjectId.mockResolvedValue('p1');
   });
 
   it('Caso 1: owner real muta su proyecto -> permitido', async () => {

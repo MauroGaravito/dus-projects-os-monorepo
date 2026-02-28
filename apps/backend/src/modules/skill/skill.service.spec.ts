@@ -41,6 +41,9 @@ describe('SkillService', () => {
   const aiProfileService = {
     getActiveProfile: jest.fn(),
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+  };
 
   const service = new SkillService(
     prisma as any,
@@ -48,10 +51,12 @@ describe('SkillService', () => {
     phaseAiService as any,
     memoryService as any,
     aiProfileService as any,
+    accessPolicy as any,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
     phaseAiService.getCapabilities.mockResolvedValue({
       phase: PhaseType.ANALYSIS,
       tools: [{ id: 'external_api' }, { id: 'vscode_api' }],

@@ -43,7 +43,7 @@ export class SkillController {
   @Roles(UserRole.ADMIN, UserRole.OWNER)
   @RequireProjectOwnership([{ type: 'projectBody', key: 'project_id' }])
   execute(@Param('id') id: string, @Body() body: ExecuteSkillDto, @Req() req: RequestUser) {
-    return this.skillService.executeSkill(id, body, req.user?.userId);
+    return this.skillService.executeSkill(id, body, req.user?.userId ?? '');
   }
 
   private normalizePhase(phase: string): PhaseType {

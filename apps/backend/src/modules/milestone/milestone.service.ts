@@ -1,10 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MilestoneStatus, PhaseStatus, PhaseType, ProjectState } from '@prisma/client';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class MilestoneService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   async create(data: {
     project_id: string;
@@ -14,7 +18,11 @@ export class MilestoneService {
     description?: string;
     target_date?: Date;
     notes?: string;
-  }) {
+  }, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
+    await this.accessPolicy.assertCanMutateProject(data.project_id, { userId: actorId });
     if (!data.project_id || !data.phase_id || !data.phase_type || !data.name) {
       throw new BadRequestException('Missing required milestone fields');
     }
@@ -51,17 +59,23 @@ export class MilestoneService {
         target_date: data.target_date,
         notes: data.notes,
         status: MilestoneStatus.PENDING,
+        created_by: actorId,
+        updated_by: actorId,
       },
     });
   }
 
-  async complete(milestoneId: string, notes?: string) {
+  async complete(milestoneId: string, notes: string | undefined, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const milestone = await this.prisma.milestone.findUnique({
       where: { milestone_id: milestoneId },
     });
     if (!milestone) {
       throw new NotFoundException('Milestone not found');
     }
+    await this.accessPolicy.assertCanMutateProject(milestone.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: milestone.project_id } });
     if (!project) {
@@ -94,11 +108,15 @@ export class MilestoneService {
         status: MilestoneStatus.COMPLETED,
         completed_at: new Date(),
         notes: finalNotes,
+        updated_by: actorId,
       },
     });
   }
 
-  async block(milestoneId: string, reason: string) {
+  async block(milestoneId: string, reason: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (!reason) {
       throw new BadRequestException('Block reason required');
     }
@@ -109,6 +127,7 @@ export class MilestoneService {
     if (!milestone) {
       throw new NotFoundException('Milestone not found');
     }
+    await this.accessPolicy.assertCanMutateProject(milestone.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: milestone.project_id } });
     if (!project) {
@@ -135,17 +154,22 @@ export class MilestoneService {
       data: {
         status: MilestoneStatus.BLOCKED,
         blocked_reason: reason,
+        updated_by: actorId,
       },
     });
   }
 
-  async unblock(milestoneId: string) {
+  async unblock(milestoneId: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const milestone = await this.prisma.milestone.findUnique({
       where: { milestone_id: milestoneId },
     });
     if (!milestone) {
       throw new NotFoundException('Milestone not found');
     }
+    await this.accessPolicy.assertCanMutateProject(milestone.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: milestone.project_id } });
     if (!project) {
@@ -172,6 +196,7 @@ export class MilestoneService {
       data: {
         status: MilestoneStatus.PENDING,
         blocked_reason: null,
+        updated_by: actorId,
       },
     });
   }
@@ -185,7 +210,11 @@ export class MilestoneService {
       notes?: string;
       phase_id?: string;
     },
+    actorId: string,
   ) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (
       data.name === undefined &&
       data.description === undefined &&
@@ -202,6 +231,7 @@ export class MilestoneService {
     if (!milestone) {
       throw new NotFoundException('Milestone not found');
     }
+    await this.accessPolicy.assertCanMutateProject(milestone.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({ where: { project_id: milestone.project_id } });
     if (!project) {
@@ -249,6 +279,7 @@ export class MilestoneService {
         notes: data.notes,
         phase_id: nextPhaseId,
         phase_type: nextPhaseType,
+        updated_by: actorId,
       },
     });
   }

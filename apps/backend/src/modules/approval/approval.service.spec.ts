@@ -1,10 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ApprovalStatus, ApprovalType, PhaseStatus, PhaseType, ProjectState } from '@prisma/client';
+import { ApprovalStatus, ApprovalType, PhaseStatus, PhaseType, ProjectState, UserRole } from '@prisma/client';
 import { ApprovalService } from './approval.service';
 
 describe('ApprovalService', () => {
   const prisma = {
     project: {
+      findUnique: jest.fn(),
+    },
+    user: {
       findUnique: jest.fn(),
     },
     phase: {
@@ -18,18 +21,23 @@ describe('ApprovalService', () => {
       count: jest.fn(),
     },
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+  };
 
-  const service = new ApprovalService(prisma as any);
+  const service = new ApprovalService(prisma as any, accessPolicy as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
+    prisma.user.findUnique.mockResolvedValue({ role: UserRole.ADMIN, is_active: true });
   });
 
   it('rejects create when project is closed', async () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.CLOSED });
 
     await expect(
-      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }),
+      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -38,7 +46,7 @@ describe('ApprovalService', () => {
     prisma.phase.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }),
+      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -52,7 +60,7 @@ describe('ApprovalService', () => {
     });
 
     await expect(
-      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }),
+      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -67,7 +75,7 @@ describe('ApprovalService', () => {
     prisma.approval.findFirst.mockResolvedValue({ approval_id: 'a1' });
 
     await expect(
-      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }),
+      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -75,7 +83,7 @@ describe('ApprovalService', () => {
     prisma.approval.findUnique.mockResolvedValue(null);
 
     await expect(
-      service.request('a1', { request_summary: 'x', snapshot_data: {} }),
+      service.request('a1', { request_summary: 'x', snapshot_data: {} }, 'u1'),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -83,7 +91,7 @@ describe('ApprovalService', () => {
     prisma.approval.findUnique.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.DRAFT });
 
     await expect(
-      service.request('a1', { request_summary: '', snapshot_data: null as any }),
+      service.request('a1', { request_summary: '', snapshot_data: null as any }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -91,7 +99,7 @@ describe('ApprovalService', () => {
     prisma.approval.findUnique.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.DRAFT });
 
     await expect(
-      service.request('a1', { request_summary: { text: 'x' } as any, snapshot_data: {} }),
+      service.request('a1', { request_summary: { text: 'x' } as any, snapshot_data: {} }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -99,7 +107,7 @@ describe('ApprovalService', () => {
     prisma.approval.findUnique.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.DRAFT });
 
     await expect(
-      service.request('a1', { request_summary: 'ok', snapshot_data: 'not-json' as any }),
+      service.request('a1', { request_summary: 'ok', snapshot_data: 'not-json' as any }, 'u1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -113,7 +121,7 @@ describe('ApprovalService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.approval.update.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.REQUESTED });
 
-    await service.request('a1', { request_summary: '  summary  ', snapshot_data: { x: 1 } });
+    await service.request('a1', { request_summary: '  summary  ', snapshot_data: { x: 1 } }, 'u1');
 
     expect(prisma.approval.update).toHaveBeenCalledWith({
       where: { approval_id: 'a1' },
@@ -175,7 +183,7 @@ describe('ApprovalService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.approval.update.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.CANCELLED });
 
-    await service.cancel('a1', { reason: 'not needed' });
+    await service.cancel('a1', { reason: 'not needed' }, 'u1');
 
     expect(prisma.approval.update).toHaveBeenCalledWith({
       where: { approval_id: 'a1' },
@@ -196,7 +204,7 @@ describe('ApprovalService', () => {
     });
 
     await expect(
-      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }),
+      service.create({ project_id: 'p1', phase_id: 'ph1', approval_type: ApprovalType.GO_NO_GO }, 'u1'),
     ).rejects.toBeInstanceOf(ConflictException);
   });
 });
