@@ -1,6 +1,6 @@
 export const configuration = () => ({
   PORT: parseInt(process.env.PORT ?? '3000', 10),
-  JWT_SECRET: process.env.JWT_SECRET ?? 'change_me',
+  JWT_SECRET: process.env.JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN ?? '3600s',
   AI_PROVIDER: process.env.AI_PROVIDER ?? 'deterministic',
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
