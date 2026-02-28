@@ -134,9 +134,35 @@ describe('ApprovalService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     prisma.approval.update.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.APPROVED });
 
-    await service.approve('a1', { decided_by: 'u1' });
+    await service.approve('a1', { decided_by: 'spoof-user' }, 'u1');
 
-    expect(prisma.approval.update).toHaveBeenCalled();
+    expect(prisma.approval.update).toHaveBeenCalledWith({
+      where: { approval_id: 'a1' },
+      data: expect.objectContaining({
+        decided_by: 'u1',
+        status: ApprovalStatus.APPROVED,
+      }),
+    });
+  });
+
+  it('ignores decided_by from payload and uses authenticated actor', async () => {
+    prisma.approval.findUnique.mockResolvedValue({
+      approval_id: 'a1',
+      status: ApprovalStatus.REQUESTED,
+      project_id: 'p1',
+    });
+    prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
+    prisma.approval.update.mockResolvedValue({ approval_id: 'a1', status: ApprovalStatus.APPROVED });
+
+    await service.approve('a1', { decided_by: 'spoofed-user', decision_comment: 'ok' }, 'jwt-user');
+
+    expect(prisma.approval.update).toHaveBeenCalledWith({
+      where: { approval_id: 'a1' },
+      data: expect.objectContaining({
+        decided_by: 'jwt-user',
+        decision_comment: 'ok',
+      }),
+    });
   });
 
   it('cancels from DRAFT', async () => {

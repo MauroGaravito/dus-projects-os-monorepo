@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
+import { AccessModule } from './common/access/access.module';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { ApprovalModule } from './modules/approval/approval.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -28,6 +29,7 @@ import { configuration } from './config/configuration';
       load: [configuration],
     }),
     PrismaModule,
+    AccessModule,
     AiModule,
     AiProfileModule,
     MemoryModule,

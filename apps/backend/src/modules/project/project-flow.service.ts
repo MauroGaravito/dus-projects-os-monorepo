@@ -27,7 +27,7 @@ export class ProjectFlowService {
     private readonly approvalService: ApprovalService,
   ) {}
 
-  async transition(projectId: string, action: ProjectAction, reason?: string) {
+  async transition(projectId: string, action: ProjectAction, reason?: string, actorId?: string) {
     const project = await this.prisma.project.findUnique({
       where: { project_id: projectId },
     });
@@ -53,6 +53,7 @@ export class ProjectFlowService {
         data: {
           state: ProjectState.ACTIVE,
           is_standby: false,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -66,6 +67,7 @@ export class ProjectFlowService {
         data: {
           state: ProjectState.ON_HOLD,
           is_standby: true,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -76,6 +78,7 @@ export class ProjectFlowService {
         data: {
           state: ProjectState.ACTIVE,
           is_standby: false,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -90,6 +93,7 @@ export class ProjectFlowService {
           state: ProjectState.CANCELLED,
           is_cancelled: true,
           cancelled_reason: reason,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -112,10 +116,15 @@ export class ProjectFlowService {
           state: ProjectState.CLOSED,
           is_closed: true,
           closed_reason: reason,
+          ...this.actorUpdate(actorId),
         },
       });
     }
 
     throw new ConflictException(`Cannot ${action} from ${project.state}`);
+  }
+
+  private actorUpdate(actorId?: string): { updated_by?: string } {
+    return actorId ? { updated_by: actorId } : {};
   }
 }

@@ -35,7 +35,16 @@ describe('PhaseService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.$transaction.mockImplementation(async (actions: Promise<unknown>[]) => Promise.all(actions));
+    prisma.$transaction.mockImplementation(async (arg: unknown) => {
+      if (typeof arg === 'function') {
+        return arg({
+          phase: prisma.phase,
+          project: prisma.project,
+          analysis: prisma.analysis,
+        });
+      }
+      return Promise.all(arg as Promise<unknown>[]);
+    });
   });
 
   it('throws 404 when phase not found', async () => {
@@ -269,6 +278,7 @@ describe('PhaseService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
     milestoneService.hasOpenMilestones.mockResolvedValue(false);
     approvalService.hasPendingApprovalsForPhase.mockResolvedValue(false);
+    prisma.analysis.findUnique.mockResolvedValue({ analysis_id: 'a1', project_id: 'p1' });
     prisma.phase.update.mockResolvedValue({ phase_id: 'ph2', status: PhaseStatus.COMPLETED });
 
     await service.complete('ph2');

@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
 import { Roles } from '../../auth/roles.decorator';
+import { RequireProjectOwnership } from '../../common/access/project-ownership.decorator';
 import { ApprovalService } from './approval.service';
 import { CreateApprovalDto } from './dto/create-approval.dto';
 import { RequestApprovalDto } from './dto/request-approval.dto';
@@ -13,8 +15,12 @@ export class ApprovalController {
 
   @Post()
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  create(@Body() body: CreateApprovalDto) {
-    return this.approvalService.create(body);
+  @RequireProjectOwnership([
+    { type: 'projectBody', key: 'project_id' },
+    { type: 'phaseBody', key: 'phase_id' },
+  ])
+  create(@Body() body: CreateApprovalDto, @Req() req: { user?: AuthUser }) {
+    return this.approvalService.create(body, req.user?.userId);
   }
 
   @Get()
@@ -24,24 +30,26 @@ export class ApprovalController {
 
   @Post(':id/request')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  request(@Param('id') id: string, @Body() body: RequestApprovalDto) {
-    return this.approvalService.request(id, body);
+  @RequireProjectOwnership([{ type: 'approvalParam', key: 'id' }])
+  request(@Param('id') id: string, @Body() body: RequestApprovalDto, @Req() req: { user?: AuthUser }) {
+    return this.approvalService.request(id, body, req.user?.userId);
   }
 
   @Post(':id/approve')
   @Roles(UserRole.ADMIN)
-  approve(@Param('id') id: string, @Body() body: ApprovalDecisionDto) {
-    return this.approvalService.approve(id, body);
+  approve(@Param('id') id: string, @Body() body: ApprovalDecisionDto, @Req() req: { user?: AuthUser }) {
+    return this.approvalService.approve(id, body, req.user?.userId);
   }
 
   @Post(':id/reject')
   @Roles(UserRole.ADMIN)
-  reject(@Param('id') id: string, @Body() body: RejectApprovalDto) {
-    return this.approvalService.reject(id, body);
+  reject(@Param('id') id: string, @Body() body: RejectApprovalDto, @Req() req: { user?: AuthUser }) {
+    return this.approvalService.reject(id, body, req.user?.userId);
   }
 
   @Post(':id/cancel')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
+  @RequireProjectOwnership([{ type: 'approvalParam', key: 'id' }])
   cancel(@Param('id') id: string, @Body() body: CancelApprovalDto) {
     return this.approvalService.cancel(id, body);
   }

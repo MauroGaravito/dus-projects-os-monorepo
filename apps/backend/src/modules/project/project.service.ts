@@ -157,10 +157,6 @@ export class ProjectService {
       throw new NotFoundException('Project not found');
     }
 
-    if (user?.role === UserRole.OWNER && user.userId !== project.owner_id) {
-      throw new ForbiddenException('Only the owner can update this project');
-    }
-
     if (user?.role !== UserRole.ADMIN && user?.role !== UserRole.OWNER) {
       throw new ForbiddenException('Forbidden');
     }

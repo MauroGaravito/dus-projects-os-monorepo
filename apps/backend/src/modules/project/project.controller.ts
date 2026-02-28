@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { Prisma, UserRole } from '@prisma/client';
 import { Roles } from '../../auth/roles.decorator';
+import { RequireProjectOwnership } from '../../common/access/project-ownership.decorator';
 import { ProjectFlowService } from './project-flow.service';
 import { ProjectService } from './project.service';
 import { IdeaService } from './idea.service';
@@ -51,6 +52,7 @@ export class ProjectController {
 
   @Patch(':id')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
+  @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
   updatePlanning(
     @Param('id') id: string,
     @Body() body: UpdateProjectPlanningDto,
@@ -108,31 +110,36 @@ export class ProjectController {
 
   @Post(':id/activate')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  activate(@Param('id') id: string) {
-    return this.projectFlowService.transition(id, 'activate');
+  @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
+  activate(@Param('id') id: string, @Req() req: RequestUser) {
+    return this.projectFlowService.transition(id, 'activate', undefined, req.user?.userId);
   }
 
   @Post(':id/hold')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  hold(@Param('id') id: string, @Body() body: ProjectTransitionDto) {
-    return this.projectFlowService.transition(id, 'hold', body.reason);
+  @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
+  hold(@Param('id') id: string, @Body() body: ProjectTransitionDto, @Req() req: RequestUser) {
+    return this.projectFlowService.transition(id, 'hold', body.reason, req.user?.userId);
   }
 
   @Post(':id/resume')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  resume(@Param('id') id: string) {
-    return this.projectFlowService.transition(id, 'resume');
+  @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
+  resume(@Param('id') id: string, @Req() req: RequestUser) {
+    return this.projectFlowService.transition(id, 'resume', undefined, req.user?.userId);
   }
 
   @Post(':id/cancel')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  cancel(@Param('id') id: string, @Body() body: ProjectTransitionDto) {
-    return this.projectFlowService.transition(id, 'cancel', body.reason);
+  @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
+  cancel(@Param('id') id: string, @Body() body: ProjectTransitionDto, @Req() req: RequestUser) {
+    return this.projectFlowService.transition(id, 'cancel', body.reason, req.user?.userId);
   }
 
   @Post(':id/close')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  close(@Param('id') id: string, @Body() body: ProjectTransitionDto) {
-    return this.projectFlowService.transition(id, 'close', body.reason);
+  @RequireProjectOwnership([{ type: 'projectParam', key: 'id' }])
+  close(@Param('id') id: string, @Body() body: ProjectTransitionDto, @Req() req: RequestUser) {
+    return this.projectFlowService.transition(id, 'close', body.reason, req.user?.userId);
   }
 }

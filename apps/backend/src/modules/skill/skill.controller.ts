@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { PhaseType, UserRole } from '@prisma/client';
 import { Roles } from '../../auth/roles.decorator';
+import { RequireProjectOwnership } from '../../common/access/project-ownership.decorator';
 import { ExecuteSkillDto } from './dto/execute-skill.dto';
 import { SkillService } from './skill.service';
 
@@ -40,6 +41,7 @@ export class SkillController {
 
   @Post(':id/execute')
   @Roles(UserRole.ADMIN, UserRole.OWNER)
+  @RequireProjectOwnership([{ type: 'projectBody', key: 'project_id' }])
   execute(@Param('id') id: string, @Body() body: ExecuteSkillDto, @Req() req: RequestUser) {
     return this.skillService.executeSkill(id, body, req.user?.userId);
   }

@@ -49,14 +49,14 @@ describe('ProjectService updatePlanning', () => {
     expect(result.project_id).toBe('p1');
   });
 
-  it('rejects owner that does not match project', async () => {
+  it('rejects non-privileged role', async () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', owner_id: 'owner1' });
     prisma.phase.findFirst.mockResolvedValue({ status: PhaseStatus.ACTIVE });
 
     await expect(
       service.updatePlanning(
         'p1',
-        { userId: 'owner2', role: UserRole.OWNER },
+        { userId: 'member1', role: UserRole.MEMBER },
         { expected_duration_value: 2 },
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);

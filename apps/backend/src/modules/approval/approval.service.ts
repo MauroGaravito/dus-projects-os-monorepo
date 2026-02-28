@@ -31,7 +31,7 @@ export class ApprovalService {
     phase_id: string;
     approval_type: ApprovalType;
     requested_by?: string;
-  }) {
+  }, actorUserId?: string) {
     const project = await this.prisma.project.findUnique({ where: { project_id: data.project_id } });
     if (!project) {
       throw new NotFoundException('Project not found');
@@ -84,12 +84,16 @@ export class ApprovalService {
         phase_id: data.phase_id,
         approval_type: data.approval_type,
         status: ApprovalStatus.DRAFT,
-        requested_by: data.requested_by,
+        requested_by: actorUserId,
       },
     });
   }
 
-  async request(approvalId: string, data: { request_summary: string; snapshot_data: any; requested_by?: string }) {
+  async request(
+    approvalId: string,
+    data: { request_summary: string; snapshot_data: any; requested_by?: string },
+    actorUserId?: string,
+  ) {
     const approval = await this.getById(approvalId);
     if (approval.status !== ApprovalStatus.DRAFT) {
       throw new BadRequestException('Approval is not in Draft');
@@ -110,18 +114,18 @@ export class ApprovalService {
         status: ApprovalStatus.REQUESTED,
         request_summary: requestSummary,
         snapshot_data: snapshotData,
-        requested_by: data.requested_by ?? approval.requested_by,
+        requested_by: actorUserId ?? approval.requested_by,
         requested_at: new Date(),
       },
     });
   }
 
-  async approve(approvalId: string, data: { decided_by: string; decision_comment?: string }) {
+  async approve(approvalId: string, data: { decided_by?: string; decision_comment?: string }, actorUserId?: string) {
     const approval = await this.getById(approvalId);
     if (approval.status !== ApprovalStatus.REQUESTED) {
       throw new BadRequestException('Approval is not Requested');
     }
-    if (!data.decided_by) {
+    if (!actorUserId) {
       throw new BadRequestException('Decided by is required');
     }
 
@@ -131,7 +135,7 @@ export class ApprovalService {
       where: { approval_id: approvalId },
       data: {
         status: ApprovalStatus.APPROVED,
-        decided_by: data.decided_by,
+        decided_by: actorUserId,
         decided_at: new Date(),
         decision: ApprovalDecision.APPROVED,
         decision_comment: data.decision_comment,
@@ -139,12 +143,12 @@ export class ApprovalService {
     });
   }
 
-  async reject(approvalId: string, data: { decided_by: string; decision_comment: string }) {
+  async reject(approvalId: string, data: { decided_by?: string; decision_comment: string }, actorUserId?: string) {
     const approval = await this.getById(approvalId);
     if (approval.status !== ApprovalStatus.REQUESTED) {
       throw new BadRequestException('Approval is not Requested');
     }
-    if (!data.decision_comment || !data.decided_by) {
+    if (!data.decision_comment || !actorUserId) {
       throw new BadRequestException('Decision comment and decided by are required');
     }
 
@@ -154,7 +158,7 @@ export class ApprovalService {
       where: { approval_id: approvalId },
       data: {
         status: ApprovalStatus.REJECTED,
-        decided_by: data.decided_by,
+        decided_by: actorUserId,
         decided_at: new Date(),
         decision: ApprovalDecision.REJECTED,
         decision_comment: data.decision_comment,

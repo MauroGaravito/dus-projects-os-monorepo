@@ -37,7 +37,7 @@ export class PhaseService {
     return build?.status === PhaseStatus.COMPLETED;
   }
 
-  async activate(phaseId: string) {
+  async activate(phaseId: string, actorId?: string) {
     const phase = await this.prisma.phase.findUnique({ where: { phase_id: phaseId } });
     if (!phase) {
       throw new NotFoundException('Phase not found');
@@ -103,11 +103,11 @@ export class PhaseService {
     const updatedPhase = await this.prisma.$transaction(async (tx) => {
       const nextPhase = await tx.phase.update({
         where: { phase_id: phaseId },
-        data: { status: PhaseStatus.ACTIVE },
+        data: { status: PhaseStatus.ACTIVE, ...this.actorUpdate(actorId) },
       });
       await tx.project.update({
         where: { project_id: phase.project_id },
-        data: { phase: phase.phase_type },
+        data: { phase: phase.phase_type, ...this.actorUpdate(actorId) },
       });
 
       if (phase.phase_type === PhaseType.ANALYSIS) {
@@ -133,7 +133,7 @@ export class PhaseService {
     return updatedPhase;
   }
 
-  async block(phaseId: string, reason: string) {
+  async block(phaseId: string, reason: string, actorId?: string) {
     if (!reason) {
       throw new BadRequestException('Block reason required');
     }
@@ -156,11 +156,11 @@ export class PhaseService {
 
     return this.prisma.phase.update({
       where: { phase_id: phaseId },
-      data: { status: PhaseStatus.BLOCKED, notes },
+      data: { status: PhaseStatus.BLOCKED, notes, ...this.actorUpdate(actorId) },
     });
   }
 
-  async unblock(phaseId: string, reason?: string) {
+  async unblock(phaseId: string, reason?: string, actorId?: string) {
     if (!reason) {
       throw new BadRequestException('Unblock reason required');
     }
@@ -183,11 +183,11 @@ export class PhaseService {
 
     return this.prisma.phase.update({
       where: { phase_id: phaseId },
-      data: { status: PhaseStatus.ACTIVE, notes },
+      data: { status: PhaseStatus.ACTIVE, notes, ...this.actorUpdate(actorId) },
     });
   }
 
-  async complete(phaseId: string, completionNotes?: string) {
+  async complete(phaseId: string, completionNotes?: string, actorId?: string) {
     const phase = await this.prisma.phase.findUnique({ where: { phase_id: phaseId } });
     if (!phase) {
       throw new NotFoundException('Phase not found');
@@ -272,7 +272,7 @@ export class PhaseService {
 
     return this.prisma.phase.update({
       where: { phase_id: phaseId },
-      data: { status: PhaseStatus.COMPLETED, notes },
+      data: { status: PhaseStatus.COMPLETED, notes, ...this.actorUpdate(actorId) },
     });
   }
 
@@ -291,6 +291,7 @@ export class PhaseService {
       implementation_notes?: string;
       change_log?: string;
     },
+    actorId?: string,
   ) {
     const isIdeaUpdate =
       data.problem_statement !== undefined ||
@@ -340,6 +341,7 @@ export class PhaseService {
           problem_statement: data.problem_statement,
           initial_idea: data.initial_idea,
           early_risks: data.early_risks,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -360,6 +362,7 @@ export class PhaseService {
           out_of_scope: data.out_of_scope,
           acceptance_criteria: data.acceptance_criteria,
           pmv_deliverables: data.pmv_deliverables,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -378,6 +381,7 @@ export class PhaseService {
           approved_scope: data.approved_scope,
           implementation_notes: data.implementation_notes,
           change_log: data.change_log,
+          ...this.actorUpdate(actorId),
         },
       });
     }
@@ -437,5 +441,21 @@ export class PhaseService {
         throw new BadRequestException(`Missing required field: ${field}`);
       }
     }
+  }
+
+  async updateIdeaFields(
+    phaseId: string,
+    data: {
+      problem_statement?: string;
+      initial_idea?: string;
+      early_risks?: string;
+    },
+    actorId?: string,
+  ) {
+    return this.updatePhaseFields(phaseId, data, actorId);
+  }
+
+  private actorUpdate(actorId?: string): { updated_by?: string } {
+    return actorId ? { updated_by: actorId } : {};
   }
 }
