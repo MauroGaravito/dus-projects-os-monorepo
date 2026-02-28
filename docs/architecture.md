@@ -38,6 +38,9 @@
 - `SkillPanelByPhase`: skills por fase, aprobación explícita y resultado
 - `MemoryViewer`: visualización/alta/borrado de memoria
 - `AiProfilePanel`: gestión de perfil AI (según rol)
+- UI segmentada por vistas y navegación lateral contextual para evitar pantallas saturadas:
+  - Project: `overview`, `governance`, `approvals`, `ai`
+  - Build: `dashboard`, `execution`, `delivery`, `intelligence`
 
 ## 6. Contratos canónicos
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -8,6 +8,7 @@ import {
   CardContent,
   Checkbox,
   Container,
+  CircularProgress,
   FormControlLabel,
   Grid,
   LinearProgress,
@@ -66,10 +67,58 @@ function getUserIdFromToken() {
   }
 }
 
+function GaugeWidget({ label, value, max = 100 }: { label: string; value: number; max?: number }) {
+  const bounded = Math.max(0, Math.min(value, max));
+  const percent = Math.round((bounded / max) * 100);
+  return (
+    <Card variant="outlined">
+      <CardContent>
+        <Stack alignItems="center" spacing={1}>
+          <Box sx={{ position: "relative", display: "inline-flex" }}>
+            <CircularProgress
+              variant="determinate"
+              value={100}
+              size={112}
+              thickness={4}
+              sx={{ color: "rgba(148,163,184,0.24)", position: "absolute", left: 0 }}
+            />
+            <CircularProgress
+              variant="determinate"
+              value={percent}
+              size={112}
+              thickness={4}
+              sx={{ color: "info.main" }}
+            />
+            <Box
+              sx={{
+                top: 0,
+                left: 0,
+                bottom: 0,
+                right: 0,
+                position: "absolute",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Typography variant="h6">{percent}%</Typography>
+            </Box>
+          </Box>
+          <Typography color="text.secondary" variant="body2">
+            {label}
+          </Typography>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ProjectDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const projectId = id ?? "";
+  const currentView = searchParams.get("view") ?? "overview";
   const currentUserId = getUserIdFromToken();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -427,6 +476,10 @@ export function ProjectDetail() {
     [approvals],
   );
 
+  const switchView = (view: "overview" | "governance" | "approvals" | "ai") => {
+    setSearchParams({ view });
+  };
+
   if (loading) {
     return (
       <Container sx={{ py: 4 }}>
@@ -463,7 +516,52 @@ export function ProjectDetail() {
         {error && <Alert severity="error">{error}</Alert>}
         {success && <Alert severity="success">{success}</Alert>}
 
-        <Card variant="outlined">
+        <Grid container spacing={2}>
+          <Grid item xs={12} md={3}>
+            <GaugeWidget label="PMV Readiness" value={readiness?.score ?? 0} />
+          </Grid>
+          <Grid item xs={12} md={3}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography color="text.secondary" variant="body2">Project State</Typography>
+                <Typography variant="h5">{project.state}</Typography>
+                <Typography color="text.secondary" variant="body2">Phase {project.phase}</Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid item xs={12} md={3}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography color="text.secondary" variant="body2">Approvals</Typography>
+                <Typography variant="h5">{sortedApprovals.length}</Typography>
+                <Typography color="text.secondary" variant="body2">
+                  Requested: {sortedApprovals.filter((a) => a.status === "REQUESTED").length}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+          <Grid item xs={12} md={3}>
+            <Card variant="outlined">
+              <CardContent>
+                <Typography color="text.secondary" variant="body2">Active View</Typography>
+                <Typography variant="h6" sx={{ textTransform: "capitalize" }}>{currentView}</Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+        </Grid>
+
+        <Card variant="outlined" sx={{ display: currentView === "overview" ? "block" : "none" }}>
+          <CardContent>
+            <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
+              <Button variant={currentView === "overview" ? "contained" : "outlined"} onClick={() => switchView("overview")}>Overview</Button>
+              <Button variant={currentView === "governance" ? "contained" : "outlined"} onClick={() => switchView("governance")}>Governance</Button>
+              <Button variant={currentView === "approvals" ? "contained" : "outlined"} onClick={() => switchView("approvals")}>Approvals</Button>
+              <Button variant={currentView === "ai" ? "contained" : "outlined"} onClick={() => switchView("ai")}>AI Control</Button>
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <Card variant="outlined" sx={{ display: currentView === "overview" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">Project Actions</Typography>
@@ -500,7 +598,7 @@ export function ProjectDetail() {
           </CardContent>
         </Card>
 
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "ai" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">Phase Transitions</Typography>
@@ -531,7 +629,7 @@ export function ProjectDetail() {
           </CardContent>
         </Card>
 
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "governance" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">IDEA</Typography>
@@ -546,7 +644,7 @@ export function ProjectDetail() {
           </CardContent>
         </Card>
 
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "governance" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">ANALYSIS</Typography>
@@ -572,7 +670,7 @@ export function ProjectDetail() {
           </CardContent>
         </Card>
 
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "governance" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">PMV Setup</Typography>
@@ -689,17 +787,23 @@ export function ProjectDetail() {
           </CardContent>
         </Card>
 
-        <SkillPanelByPhase
-          projectId={projectId}
-          phase={currentSkillPhase}
-          title={`Skill Registry - ${currentSkillPhase}`}
-        />
+        <Box sx={{ display: currentView === "ai" ? "block" : "none" }}>
+          <SkillPanelByPhase
+            projectId={projectId}
+            phase={currentSkillPhase}
+            title={`Skill Registry - ${currentSkillPhase}`}
+          />
+        </Box>
 
-        <MemoryViewer projectId={projectId} phase={currentSkillPhase} />
+        <Box sx={{ display: currentView === "ai" ? "block" : "none" }}>
+          <MemoryViewer projectId={projectId} phase={currentSkillPhase} />
+        </Box>
 
-        <AiProfilePanel />
+        <Box sx={{ display: currentView === "ai" ? "block" : "none" }}>
+          <AiProfilePanel />
+        </Box>
 
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "overview" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">PMV Readiness (Backend)</Typography>
@@ -743,7 +847,7 @@ export function ProjectDetail() {
           </CardContent>
         </Card>
 
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "approvals" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">Approvals</Typography>

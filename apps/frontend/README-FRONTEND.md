@@ -11,6 +11,9 @@ UI de DUS Projects OS para gobernanza y ejecución BUILD con soporte AI.
 - Skill panel por fase
 - Memory viewer
 - AI profile panel
+- navegación lateral contextual por proyecto
+- vistas segmentadas por módulo (`overview/governance/approvals/ai` y `dashboard/execution/delivery/intelligence`)
+- widgets ejecutivos (KPI + medidores radiales)
 
 ## Variables
 

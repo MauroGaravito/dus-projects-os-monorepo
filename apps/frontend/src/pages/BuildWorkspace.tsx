@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -7,6 +7,7 @@ import {
   Card,
   CardContent,
   Container,
+  CircularProgress,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -63,10 +64,49 @@ function getUserIdFromToken() {
   }
 }
 
+function RadialWidget({ label, value }: { label: string; value: number }) {
+  const percent = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <Card variant="outlined">
+      <CardContent>
+        <Stack alignItems="center" spacing={1}>
+          <Box sx={{ position: "relative", display: "inline-flex" }}>
+            <CircularProgress
+              variant="determinate"
+              value={100}
+              size={92}
+              thickness={4}
+              sx={{ color: "rgba(148,163,184,0.25)", position: "absolute", left: 0 }}
+            />
+            <CircularProgress variant="determinate" value={percent} size={92} thickness={4} />
+            <Box
+              sx={{
+                top: 0,
+                left: 0,
+                bottom: 0,
+                right: 0,
+                position: "absolute",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Typography variant="body1" fontWeight={700}>{percent}%</Typography>
+            </Box>
+          </Box>
+          <Typography color="text.secondary" variant="body2">{label}</Typography>
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function BuildWorkspace() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const projectId = id ?? "";
+  const currentView = searchParams.get("view") ?? "dashboard";
   const userId = getUserIdFromToken();
 
   const [project, setProject] = useState<Project | null>(null);
@@ -241,6 +281,9 @@ export function BuildWorkspace() {
   );
   const ideaPhase = project?.phases?.find((phase) => phase.code === "IDEA");
   const pmvPhase = project?.phases?.find((phase) => phase.code === "PMV");
+  const switchView = (view: "dashboard" | "execution" | "delivery" | "intelligence") => {
+    setSearchParams({ view });
+  };
 
   if (loading) {
     return (
@@ -261,7 +304,7 @@ export function BuildWorkspace() {
   return (
     <Container maxWidth={false} sx={{ py: 3 }}>
       <Grid container spacing={2}>
-        <Grid item xs={12} lg={9}>
+        <Grid item xs={12} lg={currentView === "intelligence" ? 9 : 12}>
           <Stack spacing={2}>
             <Button variant="text" onClick={() => navigate(`/projects/${projectId}`)} sx={{ alignSelf: "flex-start" }}>
               Back to Project
@@ -279,7 +322,51 @@ export function BuildWorkspace() {
               </Alert>
             )}
 
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={3}>
+                <RadialWidget label="Execution Progress" value={dashboard?.progress_percentage ?? 0} />
+              </Grid>
+              <Grid item xs={12} md={3}>
+                <Card variant="outlined">
+                  <CardContent>
+                    <Typography color="text.secondary" variant="body2">Milestones</Typography>
+                    <Typography variant="h5">{dashboard?.completed_milestones ?? 0}/{dashboard?.total_milestones ?? 0}</Typography>
+                    <Typography color="text.secondary" variant="body2">BUILD {buildPhase.status}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} md={3}>
+                <Card variant="outlined">
+                  <CardContent>
+                    <Typography color="text.secondary" variant="body2">Budget Remaining</Typography>
+                    <Typography variant="h5">{dashboard?.budget_remaining ?? 0}</Typography>
+                    <Typography color="text.secondary" variant="body2">Spent {dashboard?.budget_spent ?? 0}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+              <Grid item xs={12} md={3}>
+                <Card variant="outlined">
+                  <CardContent>
+                    <Typography color="text.secondary" variant="body2">Risk Level</Typography>
+                    <Typography variant="h5">{insights?.budget_risk_level ?? "LOW"}</Typography>
+                    <Typography color="text.secondary" variant="body2">View {currentView}</Typography>
+                  </CardContent>
+                </Card>
+              </Grid>
+            </Grid>
+
             <Card variant="outlined">
+              <CardContent>
+                <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
+                  <Button variant={currentView === "dashboard" ? "contained" : "outlined"} onClick={() => switchView("dashboard")}>Dashboard</Button>
+                  <Button variant={currentView === "execution" ? "contained" : "outlined"} onClick={() => switchView("execution")}>Execution</Button>
+                  <Button variant={currentView === "delivery" ? "contained" : "outlined"} onClick={() => switchView("delivery")}>Delivery</Button>
+                  <Button variant={currentView === "intelligence" ? "contained" : "outlined"} onClick={() => switchView("intelligence")}>Intelligence</Button>
+                </Stack>
+              </CardContent>
+            </Card>
+
+            <Card variant="outlined" sx={{ display: currentView === "dashboard" ? "block" : "none" }}>
               <CardContent>
                 <Stack spacing={2}>
                   <Typography variant="h6">Governance Context (IDEA - ANALYSIS - PMV)</Typography>
@@ -354,7 +441,7 @@ export function BuildWorkspace() {
               </CardContent>
             </Card>
 
-            <Card variant="outlined">
+            <Card variant="outlined" sx={{ display: currentView === "dashboard" ? "block" : "none" }}>
               <CardContent>
                 <Stack spacing={2}>
                   <Typography variant="h6">Project Execution Overview</Typography>
@@ -382,7 +469,7 @@ export function BuildWorkspace() {
               </CardContent>
             </Card>
 
-            <Card variant="outlined">
+            <Card variant="outlined" sx={{ display: currentView === "execution" ? "block" : "none" }}>
               <CardContent>
                 <Stack spacing={2}>
                   <Typography variant="h6">Milestones</Typography>
@@ -480,7 +567,7 @@ export function BuildWorkspace() {
               </CardContent>
             </Card>
 
-            <Card variant="outlined">
+            <Card variant="outlined" sx={{ display: currentView === "execution" ? "block" : "none" }}>
               <CardContent>
                 <Stack spacing={2}>
                   <Typography variant="h6">Implementation Log</Typography>
@@ -508,13 +595,19 @@ export function BuildWorkspace() {
               </CardContent>
             </Card>
 
-            <SkillPanelByPhase projectId={projectId} phase="BUILD" title="Build Skills" />
+            <Box sx={{ display: currentView === "intelligence" ? "block" : "none" }}>
+              <SkillPanelByPhase projectId={projectId} phase="BUILD" title="Build Skills" />
+            </Box>
 
-            <MemoryViewer projectId={projectId} phase="BUILD" />
+            <Box sx={{ display: currentView === "intelligence" ? "block" : "none" }}>
+              <MemoryViewer projectId={projectId} phase="BUILD" />
+            </Box>
 
-            <AiProfilePanel />
+            <Box sx={{ display: currentView === "intelligence" ? "block" : "none" }}>
+              <AiProfilePanel />
+            </Box>
 
-            <Card variant="outlined">
+            <Card variant="outlined" sx={{ display: currentView === "delivery" ? "block" : "none" }}>
               <CardContent>
                 <Stack spacing={2}>
                   <Typography variant="h6">Delivery Approval</Typography>
@@ -586,7 +679,7 @@ export function BuildWorkspace() {
               </CardContent>
             </Card>
 
-            <Card variant="outlined">
+            <Card variant="outlined" sx={{ display: currentView === "delivery" ? "block" : "none" }}>
               <CardContent>
                 <Stack spacing={2}>
                   <Typography variant="h6">Reports</Typography>
@@ -607,7 +700,7 @@ export function BuildWorkspace() {
           </Stack>
         </Grid>
 
-        <Grid item xs={12} lg={3}>
+        <Grid item xs={12} lg={3} sx={{ display: currentView === "intelligence" ? "block" : "none" }}>
           <Card variant="outlined" sx={{ position: { lg: "sticky" }, top: { lg: 20 } }}>
             <CardContent>
               <Stack spacing={2}>

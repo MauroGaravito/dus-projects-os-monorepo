@@ -125,11 +125,18 @@ textarea {
   border: 1px solid transparent;
   color: var(--color-text);
   background: transparent;
+  font-size: 0.9rem;
 }
 
 .sidebar-link:hover {
   border-color: var(--color-border-strong);
   background: color-mix(in srgb, var(--color-surface-1) 85%, transparent);
+}
+
+.sidebar-link.is-active {
+  border-color: rgba(88, 198, 255, 0.6);
+  background: linear-gradient(120deg, rgba(88, 198, 255, 0.22), rgba(20, 31, 44, 0.85));
+  box-shadow: 0 0 14px rgba(88, 198, 255, 0.2);
 }
 
 .sidebar-footer {
