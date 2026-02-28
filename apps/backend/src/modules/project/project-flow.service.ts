@@ -1,0 +1,121 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ProjectState } from '@prisma/client';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { ApprovalService } from '../approval/approval.service';
+import { PhaseService } from '../phase/phase.service';
+
+type ProjectAction = 'activate' | 'hold' | 'resume' | 'cancel' | 'close';
+
+@Injectable()
+export class ProjectFlowService {
+  private readonly transitions: Record<ProjectAction, ProjectState[]> = {
+    activate: [ProjectState.DRAFT],
+    hold: [ProjectState.ACTIVE],
+    resume: [ProjectState.ON_HOLD],
+    cancel: [ProjectState.ACTIVE, ProjectState.ON_HOLD],
+    close: [ProjectState.ACTIVE],
+  };
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly phaseService: PhaseService,
+    private readonly approvalService: ApprovalService,
+  ) {}
+
+  async transition(projectId: string, action: ProjectAction, reason?: string) {
+    const project = await this.prisma.project.findUnique({
+      where: { project_id: projectId },
+    });
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const allowedStates = this.transitions[action];
+    if (!allowedStates.includes(project.state)) {
+      throw new ConflictException(`Cannot ${action} from ${project.state}`);
+    }
+
+    if (action === 'activate') {
+      if (!project.project_code || !project.name || !project.owner_id) {
+        throw new BadRequestException('Project identity is incomplete');
+      }
+      const hasInitialPhase = await this.phaseService.hasInitialPhase(projectId);
+      if (!hasInitialPhase) {
+        throw new BadRequestException('Initial phase not found');
+      }
+      return this.prisma.project.update({
+        where: { project_id: projectId },
+        data: {
+          state: ProjectState.ACTIVE,
+          is_standby: false,
+        },
+      });
+    }
+
+    if (action === 'hold') {
+      if (!reason) {
+        throw new BadRequestException('Hold reason required');
+      }
+      return this.prisma.project.update({
+        where: { project_id: projectId },
+        data: {
+          state: ProjectState.ON_HOLD,
+          is_standby: true,
+        },
+      });
+    }
+
+    if (action === 'resume') {
+      return this.prisma.project.update({
+        where: { project_id: projectId },
+        data: {
+          state: ProjectState.ACTIVE,
+          is_standby: false,
+        },
+      });
+    }
+
+    if (action === 'cancel') {
+      if (!reason) {
+        throw new BadRequestException('Cancel reason required');
+      }
+      return this.prisma.project.update({
+        where: { project_id: projectId },
+        data: {
+          state: ProjectState.CANCELLED,
+          is_cancelled: true,
+          cancelled_reason: reason,
+        },
+      });
+    }
+
+    if (action === 'close') {
+      if (!reason) {
+        throw new BadRequestException('Close reason required');
+      }
+      const buildCompleted = await this.phaseService.isBuildPhaseCompleted(projectId);
+      if (!buildCompleted) {
+        throw new BadRequestException('Build phase is not completed');
+      }
+      const hasPendingApprovals = await this.approvalService.hasPendingApprovals(projectId);
+      if (hasPendingApprovals) {
+        throw new BadRequestException('Pending approvals exist');
+      }
+      return this.prisma.project.update({
+        where: { project_id: projectId },
+        data: {
+          state: ProjectState.CLOSED,
+          is_closed: true,
+          closed_reason: reason,
+        },
+      });
+    }
+
+    throw new ConflictException(`Cannot ${action} from ${project.state}`);
+  }
+}

@@ -1,0 +1,46 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - DATA CONTRACT (CURRENT)
+ENTITY: MILESTONE
+
+Source of truth: prisma/schema.prisma
+
+Identity
+- milestone_id (uuid)
+- project_id (string)
+- phase_id (string)
+- phase_type (PhaseType)
+
+Core Fields
+- name (string)
+- description (string, optional)
+- status (MilestoneStatus): PENDING, BLOCKED, COMPLETED
+
+Dates
+- target_date (DateTime, optional)
+- completed_at (DateTime, optional)
+
+Notes
+- notes (string, optional)
+- blocked_reason (string, optional)
+
+Audit Fields
+- created_at
+- created_by
+- updated_at
+- updated_by
+
+Relationships
+- project
+- phase
+
+Notes (current behavior)
+- Milestones can be created for any phase type as long as the phase is ACTIVE.
+

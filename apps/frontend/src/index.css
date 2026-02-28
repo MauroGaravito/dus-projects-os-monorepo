@@ -1,0 +1,15 @@
+﻿@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
+:root {
+  --dus-bg: #f7f6f2;
+  --dus-panel: #ffffff;
+  --dus-ink: #1b1e2b;
+  --dus-accent: #d17a22;
+}
+
+body {
+  background: radial-gradient(circle at top left, rgba(209, 122, 34, 0.08), transparent 45%),
+    radial-gradient(circle at top right, rgba(27, 58, 87, 0.1), transparent 40%),
+    var(--dus-bg);
+  color: var(--dus-ink);
+}

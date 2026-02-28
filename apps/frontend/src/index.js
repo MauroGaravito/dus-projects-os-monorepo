@@ -1,0 +1,1 @@
+console.log("@dus/frontend placeholder app");

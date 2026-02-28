@@ -1,0 +1,55 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - SERVICE RESPONSIBILITY MAPPING (CURRENT)
+
+ProjectService
+- Create project
+- List projects
+- Get project by id
+- Generate project_code
+
+ProjectFlowService
+- Project state transitions: activate, hold, resume, cancel, close
+- Validates phase and approval prerequisites
+
+PhaseService
+- Phase transitions: activate, block, unblock, complete
+- Validates sequence, required fields, and blockers
+
+ApprovalService
+- Create approval
+- Request approval
+- Approve / reject / cancel
+- Checks project state and phase mapping
+
+MilestoneService
+- Create milestone
+- Complete / block / unblock
+- Checks project and phase state
+
+ExpensesService
+- Create expense item
+- Update expense item
+- Approve / reject / pay expense
+- List expenses by project
+
+DocumentService
+- CRUD de documentos (metadata only)
+- Valida project_id en create/list
+
+SupportEventService
+- CRUD de support events (logs)
+- Valida project_id en create/list
+
+AuthModule
+- JWT login/refresh/logout endpoints
+- Global JWT guard with public exceptions
+- Role guard via @Roles decorator
+

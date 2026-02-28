@@ -1,0 +1,50 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - DATA CONTRACT (CURRENT)
+ENTITY: EXPENSES (AGGREGATE) + EXPENSE (ITEM)
+
+Source of truth: prisma/schema.prisma
+
+Expenses (aggregate, read-only reference)
+- expenses_ref_id (uuid)
+- project_id (string, unique)
+- approved_budget_amount (Decimal, optional)
+- approved_budget_currency (string, optional)
+- total_spent_amount (Decimal, optional)
+- total_spent_currency (string, optional)
+- remaining_budget_amount (Decimal, optional)
+- remaining_budget_currency (string, optional)
+- budget_status (ExpenseBudgetStatus: ON_TRACK, APPROACHING_LIMIT, EXCEEDED, optional)
+- by_category (Json, optional)
+- by_period (Json, optional)
+- source_system_name (string, optional)
+- source_system_type (SourceSystemType: INTERNAL, EXTERNAL, optional)
+- reference_key (string, optional)
+- sync_type (SyncType: MANUAL, AUTOMATED, optional)
+- last_sync_at (DateTime, optional)
+- updated_at
+- updated_by
+
+Expense (operational item)
+- expense_id (uuid)
+- project_id (string)
+- phase_id (string, optional)
+- amount (Decimal)
+- category (string)
+- description (string)
+- state (ExpenseState): DRAFT, APPROVED, PAID, REJECTED
+- rejection_reason (string, optional)
+- created_at
+- updated_at
+
+Notes (current behavior)
+- API endpoints manage Expense items (create/update/approve/reject/pay).
+- Aggregate Expenses is intended as a read-only snapshot.
+

@@ -1,0 +1,34 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+UI SCREEN 07 - EXPENSES (CURRENT API MAPPING)
+
+Purpose
+- Manage expense items and view expenses by project.
+
+API
+- POST /expenses
+- PATCH /expenses/:id
+- POST /expenses/:id/approve
+- POST /expenses/:id/reject
+- POST /expenses/:id/pay
+- GET /projects/:projectId/expenses
+
+Create payload (required)
+- project_id
+- amount
+- category
+- description
+
+Optional
+- phase_id
+
+Notes
+- reject requires a reason.
+

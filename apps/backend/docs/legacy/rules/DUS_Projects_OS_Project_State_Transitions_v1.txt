@@ -1,0 +1,65 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - PROJECT STATE TRANSITIONS (CURRENT)
+
+States (ProjectState)
+- DRAFT
+- ACTIVE
+- ON_HOLD
+- CANCELLED
+- CLOSED
+
+Transitions (ProjectFlowService)
+
+Activate (POST /projects/:id/activate)
+- Allowed from: DRAFT
+- Requirements:
+  - project_code, name, owner_id present
+  - project has at least one initial phase (IDEA or ANALYSIS)
+- Effects:
+  - state -> ACTIVE
+  - is_standby -> false
+
+Hold (POST /projects/:id/hold)
+- Allowed from: ACTIVE
+- Requirements: reason
+- Effects:
+  - state -> ON_HOLD
+  - is_standby -> true
+
+Resume (POST /projects/:id/resume)
+- Allowed from: ON_HOLD
+- Effects:
+  - state -> ACTIVE
+  - is_standby -> false
+
+Cancel (POST /projects/:id/cancel)
+- Allowed from: ACTIVE, ON_HOLD
+- Requirements: reason
+- Effects:
+  - state -> CANCELLED
+  - is_cancelled -> true
+  - cancelled_reason set
+
+Close (POST /projects/:id/close)
+- Allowed from: ACTIVE
+- Requirements:
+  - reason
+  - BUILD phase is COMPLETED
+  - no pending approvals (status REQUESTED)
+- Effects:
+  - state -> CLOSED
+  - is_closed -> true
+  - closed_reason set
+
+Notes
+- All transitions require the project to exist.
+- Invalid transitions return a conflict error.
+

@@ -1,0 +1,544 @@
+// Prisma schema for DUS Projects OS (Data Contract v1)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OWNER
+  MEMBER
+}
+
+enum AnalysisDecision {
+  PROCEED_TO_MVP
+  HOLD
+  CANCEL
+}
+
+enum ConfidenceLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum PhaseType {
+  IDEA
+  ANALYSIS
+  PMV
+  BUILD
+  SUPPORT
+}
+
+enum ProjectState {
+  DRAFT     @map("Draft")
+  ACTIVE    @map("Active")
+  ON_HOLD   @map("On Hold")
+  CANCELLED @map("Cancelled")
+  CLOSED    @map("Closed")
+}
+
+enum PhaseStatus {
+  NOT_STARTED @map("Not Started")
+  ACTIVE      @map("Active")
+  BLOCKED     @map("Blocked")
+  COMPLETED   @map("Completed")
+}
+
+enum TimeStatus {
+  ON_TRACK          @map("On track")
+  APPROACHING_LIMIT @map("Approaching limit")
+  EXCEEDED          @map("Exceeded")
+}
+
+enum DurationUnit {
+  DAYS
+  WEEKS
+}
+
+enum ApprovalType {
+  GO_NO_GO
+  SCOPE_APPROVAL
+  BUDGET_APPROVAL
+  FINAL_DELIVERY_APPROVAL
+  CHANGE_REQUEST_APPROVAL
+}
+
+enum ApprovalStatus {
+  DRAFT     @map("Draft")
+  REQUESTED @map("Requested")
+  APPROVED  @map("Approved")
+  REJECTED  @map("Rejected")
+  CANCELLED @map("Cancelled")
+}
+
+enum ApprovalDecision {
+  APPROVED @map("Approved")
+  REJECTED @map("Rejected")
+}
+
+enum MilestoneStatus {
+  PENDING   @map("Pending")
+  BLOCKED   @map("Blocked")
+  COMPLETED @map("Completed")
+}
+
+enum DocumentType {
+  CONTRACT
+  SPEC
+  DESIGN
+  REPORT
+  OTHER
+}
+
+enum SupportEventType {
+  NOTE
+  INCIDENT
+  DECISION
+  ACTION
+}
+
+enum ExpenseBudgetStatus {
+  ON_TRACK          @map("On track")
+  APPROACHING_LIMIT @map("Approaching limit")
+  EXCEEDED          @map("Exceeded")
+}
+
+enum ExpenseState {
+  DRAFT    @map("Draft")
+  APPROVED @map("Approved")
+  PAID     @map("Paid")
+  REJECTED @map("Rejected")
+}
+
+enum SourceSystemType {
+  INTERNAL @map("internal")
+  EXTERNAL @map("external")
+}
+
+enum SyncType {
+  MANUAL    @map("Manual")
+  AUTOMATED @map("Automated")
+}
+
+enum MemoryType {
+  STRATEGIC
+  OPERATIONAL
+  CONVERSATIONAL
+}
+
+enum AiDecisionStyle {
+  CONSERVATIVE
+  BALANCED
+  AGGRESSIVE
+}
+
+enum AiVerbosity {
+  SHORT
+  STANDARD
+  DETAILED
+}
+
+model User {
+  user_id       String   @id @default(uuid())
+  email         String   @unique
+  password_hash String
+  role          UserRole
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  created_projects Project[] @relation("ProjectCreatedBy")
+  updated_projects Project[] @relation("ProjectUpdatedBy")
+  owned_projects   Project[] @relation("ProjectOwner")
+  documents        Document[]
+  support_events   SupportEvent[]
+}
+
+model Project {
+  project_id   String      @id @default(uuid())
+  project_code String      @unique
+  name         String
+  description  String
+  client_id    String
+  owner_id     String
+
+  phase PhaseType
+  state ProjectState
+
+  estimated_budget_amount   Decimal?
+  estimated_budget_currency String?
+
+  approved_budget_amount      Decimal?
+  approved_budget_currency    String?
+  approved_budget_approved_at DateTime?
+  approved_budget_approval_id String?  @unique
+
+  phase_start_date       DateTime?
+  expected_duration_value Int?
+  expected_duration_unit  DurationUnit?
+  elapsed_time           Int?
+  time_status            TimeStatus?
+
+  is_standby   Boolean @default(false)
+  is_cancelled Boolean @default(false)
+  is_closed    Boolean @default(false)
+
+  cancelled_reason String?
+  closed_reason    String?
+
+  created_at DateTime @default(now())
+  created_by String?
+  updated_at DateTime @updatedAt
+  updated_by String?
+
+  phases         Phase[]
+  approvals      Approval[]
+  milestones     Milestone[]
+  documents      Document[]
+  support_events SupportEvent[]
+  expenses_ref   Expenses?
+  expenses       Expense[]
+  time_entries   TimeEntry[]
+
+  approved_budget_approval Approval? @relation("ProjectApprovedBudget", fields: [approved_budget_approval_id], references: [approval_id])
+  owner                   User      @relation("ProjectOwner", fields: [owner_id], references: [user_id])
+  idea                    Idea?
+  analysis                Analysis?
+  skill_invocations       SkillInvocationAudit[]
+  memories                ProjectMemory[]
+
+  created_by_user User? @relation("ProjectCreatedBy", fields: [created_by], references: [user_id])
+  updated_by_user User? @relation("ProjectUpdatedBy", fields: [updated_by], references: [user_id])
+}
+
+model Skill {
+  id                     String   @id @default(uuid())
+  name                   String   @unique
+  phase                  PhaseType
+  description            String
+  input_schema           Json
+  output_schema          Json
+  allowed_tools          String[]
+  requires_user_approval Boolean  @default(true)
+  created_at             DateTime @default(now())
+  updated_at             DateTime @updatedAt
+
+  invocations SkillInvocationAudit[]
+
+  @@index([phase])
+}
+
+model SkillInvocationAudit {
+  id             String   @id @default(uuid())
+  skill_id       String
+  project_id     String
+  phase          PhaseType
+  inputs         Json?
+  tools          String[]
+  user_id        String?
+  user_approved  Boolean
+  status         String
+  request_payload Json?
+  response_payload Json?
+  error_message  String?
+  duration_ms    Int?
+  created_at     DateTime @default(now())
+
+  skill   Skill   @relation(fields: [skill_id], references: [id])
+  project Project @relation(fields: [project_id], references: [project_id])
+  memory_links SkillExecutionMemoryLink[]
+
+  @@index([project_id, phase, created_at])
+  @@index([skill_id, created_at])
+}
+
+model ProjectMemory {
+  id               String     @id @default(uuid())
+  project_id       String
+  phase            PhaseType
+  memory_type      MemoryType
+  content          Json
+  summary          String
+  embedding_vector String?
+  created_at       DateTime   @default(now())
+  updated_at       DateTime   @updatedAt
+
+  project Project @relation(fields: [project_id], references: [project_id])
+  skill_links SkillExecutionMemoryLink[]
+
+  @@index([project_id, phase, memory_type, created_at])
+}
+
+model AiProfile {
+  id                     String          @id @default(uuid())
+  name                   String          @unique
+  description            String
+  tone                   String
+  decision_style         AiDecisionStyle
+  risk_tolerance         Int
+  verbosity              AiVerbosity
+  allowed_tools          String[]
+  system_prompt_template String
+  active                 Boolean         @default(false)
+  created_at             DateTime        @default(now())
+  updated_at             DateTime        @updatedAt
+
+  changes AiProfileChangeLog[]
+}
+
+model SkillExecutionMemoryLink {
+  id                  String   @id @default(uuid())
+  skill_invocation_id String
+  memory_id           String
+  created_at          DateTime @default(now())
+
+  skill_invocation SkillInvocationAudit @relation(fields: [skill_invocation_id], references: [id])
+  memory           ProjectMemory        @relation(fields: [memory_id], references: [id])
+
+  @@unique([skill_invocation_id, memory_id])
+  @@index([memory_id])
+}
+
+model AiProfileChangeLog {
+  id            String   @id @default(uuid())
+  ai_profile_id String
+  action        String
+  changed_by    String?
+  payload       Json?
+  created_at    DateTime @default(now())
+
+  profile AiProfile @relation(fields: [ai_profile_id], references: [id])
+
+  @@index([ai_profile_id, created_at])
+}
+
+model Analysis {
+  analysis_id          String           @id @default(uuid())
+  project_id           String           @unique
+  requirements_summary String
+  technical_analysis   String
+  risk_assessment      String
+  cost_time_estimates  String
+  decision             AnalysisDecision?
+  decision_summary     String?
+  confidence_level     ConfidenceLevel?
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [project_id])
+}
+
+model Idea {
+  idea_id    String   @id @default(uuid())
+  project_id String   @unique
+  description String
+  sources     Json?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [project_id])
+}
+
+model Phase {
+  phase_id   String    @id @default(uuid())
+  project_id String
+  phase_type PhaseType
+  status     PhaseStatus
+
+  phase_start_date        DateTime?
+  expected_duration_value Int?
+  expected_duration_unit  DurationUnit?
+  elapsed_time            Int?
+  time_status             TimeStatus?
+
+  objectives   Json?
+  notes        String?
+  decisions    Json?
+  assumptions  Json?
+  deliverables Json?
+
+  problem_statement  String?
+  initial_idea       String?
+  early_risks        String?
+  go_no_go_notes     String?
+
+  requirements_summary String?
+  technical_analysis   String?
+  risk_assessment      String?
+  cost_time_estimates  String?
+
+  scope_definition    String?
+  in_scope            String?
+  out_of_scope        String?
+  acceptance_criteria String?
+  pmv_deliverables    String?
+
+  approved_scope       String?
+  implementation_notes String?
+  change_log           String?
+
+  support_scope    String?
+  support_notes    String?
+  closure_criteria String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  updated_by String?
+
+  project   Project   @relation(fields: [project_id], references: [project_id])
+  approvals Approval[]
+  milestones Milestone[]
+  expenses   Expense[]
+
+  @@unique([project_id, phase_type])
+}
+
+model Approval {
+  approval_id   String        @id @default(uuid())
+  project_id    String
+  phase_id      String
+  approval_type ApprovalType
+  status        ApprovalStatus
+
+  requested_by   String?
+  requested_at   DateTime?
+  request_summary String?
+  request_notes   String?
+
+  snapshot_data Json?
+
+  decided_by      String?
+  decided_at      DateTime?
+  decision        ApprovalDecision?
+  decision_comment String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [project_id])
+  phase   Phase   @relation(fields: [phase_id], references: [phase_id])
+
+  project_approved_budget Project? @relation("ProjectApprovedBudget")
+}
+
+model Milestone {
+  milestone_id String    @id @default(uuid())
+  project_id   String
+  phase_id     String
+  phase_type   PhaseType
+
+  name        String
+  description String?
+  status      MilestoneStatus
+
+  target_date DateTime?
+  completed_at DateTime?
+
+  notes          String?
+  blocked_reason String?
+
+  created_at DateTime @default(now())
+  created_by String?
+  updated_at DateTime @updatedAt
+  updated_by String?
+
+  project Project @relation(fields: [project_id], references: [project_id])
+  phase   Phase   @relation(fields: [phase_id], references: [phase_id])
+}
+
+model Document {
+  document_id  String       @id @default(uuid())
+  project_id   String
+  name         String
+  type         DocumentType
+  description  String?
+  external_url String?
+  created_by   String
+  created_at   DateTime @default(now())
+
+  project         Project @relation(fields: [project_id], references: [project_id])
+  created_by_user User    @relation(fields: [created_by], references: [user_id])
+}
+
+model SupportEvent {
+  support_event_id String   @id @default(uuid())
+  project_id       String
+  type             SupportEventType
+  title            String
+  description      String
+  created_by       String
+  created_at       DateTime @default(now())
+
+  project         Project @relation(fields: [project_id], references: [project_id])
+  created_by_user User    @relation(fields: [created_by], references: [user_id])
+}
+
+model Expenses {
+  expenses_ref_id String   @id @default(uuid())
+  project_id      String   @unique
+
+  approved_budget_amount   Decimal?
+  approved_budget_currency String?
+
+  total_spent_amount   Decimal?
+  total_spent_currency String?
+
+  remaining_budget_amount   Decimal?
+  remaining_budget_currency String?
+
+  budget_status ExpenseBudgetStatus?
+
+  by_category Json?
+  by_period   Json?
+
+  source_system_name String?
+  source_system_type SourceSystemType?
+  reference_key      String?
+
+  sync_type   SyncType?
+  last_sync_at DateTime?
+
+  updated_at DateTime @updatedAt
+  updated_by String?
+
+  project Project @relation(fields: [project_id], references: [project_id])
+}
+
+model Expense {
+  expense_id String      @id @default(uuid())
+  project_id String
+  phase_id   String?
+
+  amount      Decimal
+  category    String
+  description String
+  state       ExpenseState
+  rejection_reason String?
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  project Project @relation(fields: [project_id], references: [project_id])
+  phase   Phase?  @relation(fields: [phase_id], references: [phase_id])
+}
+
+model TimeEntry {
+  time_entry_id String   @id @default(uuid())
+  project_id    String
+  phase         PhaseType
+  hours         Float
+  note          String?
+  created_at    DateTime @default(now())
+  created_by    String
+
+  project Project @relation(fields: [project_id], references: [project_id])
+
+  @@index([project_id, phase])
+}

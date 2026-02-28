@@ -1,0 +1,67 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - DATA CONTRACT (CURRENT)
+ENTITY: PROJECT
+
+Source of truth: prisma/schema.prisma
+
+Identity
+- project_id (uuid)
+- project_code (unique, generated)
+- name
+- description
+- client_id
+- owner_id
+
+Phase and State
+- phase (PhaseType): IDEA, ANALYSIS, PMV, BUILD, SUPPORT
+- state (ProjectState): DRAFT, ACTIVE, ON_HOLD, CANCELLED, CLOSED
+
+Budget Fields
+- estimated_budget_amount (Decimal, optional)
+- estimated_budget_currency (string, optional)
+- approved_budget_amount (Decimal, optional)
+- approved_budget_currency (string, optional)
+- approved_budget_approved_at (DateTime, optional)
+- approved_budget_approval_id (string, optional, unique)
+
+Time Visibility
+- phase_start_date (DateTime, optional)
+- expected_duration_value (int, optional)
+- expected_duration_unit (DurationUnit: DAYS, WEEKS)
+- elapsed_time (int, optional)
+- time_status (TimeStatus: ON_TRACK, APPROACHING_LIMIT, EXCEEDED)
+
+Flags and Reasons
+- is_standby (boolean)
+- is_cancelled (boolean)
+- is_closed (boolean)
+- cancelled_reason (string, optional)
+- closed_reason (string, optional)
+
+Audit Fields
+- created_at
+- created_by
+- updated_at
+- updated_by
+
+Relationships
+- phases
+- approvals
+- milestones
+- documents
+- support_events
+- expenses_ref (Expenses aggregate)
+- expenses (Expense items)
+
+Notes (current behavior)
+- Project create sets state DRAFT and phase IDEA.
+- Project create also creates all phase records with NOT_STARTED status.
+

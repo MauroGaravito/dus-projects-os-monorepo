@@ -1,0 +1,53 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - DATA CONTRACT (CURRENT)
+ENTITY: APPROVAL
+
+Source of truth: prisma/schema.prisma
+
+Identity
+- approval_id (uuid)
+- project_id (string)
+- phase_id (string)
+- approval_type (ApprovalType):
+  - GO_NO_GO
+  - SCOPE_APPROVAL
+  - BUDGET_APPROVAL
+  - FINAL_DELIVERY_APPROVAL
+  - CHANGE_REQUEST_APPROVAL
+
+Status
+- status (ApprovalStatus): DRAFT, REQUESTED, APPROVED, REJECTED, CANCELLED
+
+Request Data
+- requested_by (string, optional)
+- requested_at (DateTime, optional)
+- request_summary (string, optional)
+- request_notes (string, optional)
+- snapshot_data (Json, optional)
+
+Decision Data
+- decided_by (string, optional)
+- decided_at (DateTime, optional)
+- decision (ApprovalDecision: APPROVED, REJECTED, optional)
+- decision_comment (string, optional)
+
+Audit Fields
+- created_at
+- updated_at
+
+Relationships
+- project
+- phase
+- project_approved_budget (Project, optional)
+
+Notes (current behavior)
+- Only one active approval per project+phase+type (status DRAFT or REQUESTED).
+

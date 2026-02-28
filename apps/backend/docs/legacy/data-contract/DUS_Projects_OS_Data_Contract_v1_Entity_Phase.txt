@@ -1,0 +1,80 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - DATA CONTRACT (CURRENT)
+ENTITY: PHASE
+
+Source of truth: prisma/schema.prisma
+
+Identity
+- phase_id (uuid)
+- project_id (string)
+- phase_type (PhaseType): IDEA, ANALYSIS, PMV, BUILD, SUPPORT
+
+Status
+- status (PhaseStatus): NOT_STARTED, ACTIVE, BLOCKED, COMPLETED
+
+Time Visibility
+- phase_start_date (DateTime, optional)
+- expected_duration_value (int, optional)
+- expected_duration_unit (DurationUnit: DAYS, WEEKS, optional)
+- elapsed_time (int, optional)
+- time_status (TimeStatus: ON_TRACK, APPROACHING_LIMIT, EXCEEDED, optional)
+
+Shared Content
+- objectives (Json, optional)
+- notes (string, optional)
+- decisions (Json, optional)
+- assumptions (Json, optional)
+- deliverables (Json, optional)
+
+Phase-Specific Fields
+IDEA
+- problem_statement
+- initial_idea
+- early_risks
+- go_no_go_notes
+
+ANALYSIS
+- requirements_summary
+- technical_analysis
+- risk_assessment
+- cost_time_estimates
+
+PMV
+- scope_definition
+- in_scope
+- out_of_scope
+- acceptance_criteria
+- pmv_deliverables
+
+BUILD
+- approved_scope
+- implementation_notes
+- change_log
+
+SUPPORT
+- support_scope
+- support_notes
+- closure_criteria
+
+Audit Fields
+- created_at
+- updated_at
+- updated_by
+
+Relationships
+- project
+- approvals
+- milestones
+- expenses
+
+Notes (current behavior)
+- Phase completion requires specific fields per phase type (see rules docs).
+

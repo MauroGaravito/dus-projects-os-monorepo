@@ -1,0 +1,35 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - FASES Y ESTADOS (CURRENT)
+
+Fases (PhaseType)
+- IDEA
+- ANALYSIS
+- PMV
+- BUILD
+- SUPPORT
+
+Estado de Proyecto (ProjectState)
+- DRAFT
+- ACTIVE
+- ON_HOLD
+- CANCELLED
+- CLOSED
+
+Estado de Fase (PhaseStatus)
+- NOT_STARTED
+- ACTIVE
+- BLOCKED
+- COMPLETED
+
+Notas
+- Las transiciones se definen en docs/rules.
+- Solo una fase puede estar ACTIVE por proyecto.
+

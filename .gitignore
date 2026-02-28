@@ -1,0 +1,11 @@
+node_modules
+.npm
+.turbo
+*.log
+.env
+.env.*
+apps/*/node_modules
+packages/*/node_modules
+dist
+build
+coverage

@@ -1,0 +1,31 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - WORK PLAN (CURRENT BACKEND SCOPE)
+
+Implemented
+- Project creation and listing
+- Project state transitions (activate, hold, resume, cancel, close)
+- Phase transitions (activate, block, unblock, complete)
+- Approvals (create, request, approve, reject, cancel)
+- Milestones (create, complete, block, unblock)
+- Expenses (create, update, approve, reject, pay, list by project)
+- Auth health endpoint
+- Auth login / token issuance
+- Auth refresh / logout
+- Admin user management
+- Documents API
+- Support Events API
+
+Placeholder (not implemented)
+- None
+Out of scope for current backend
+- UI implementation (lives outside this repo)
+- Notifications or automation
+

@@ -1,0 +1,58 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - PHASE STATE TRANSITIONS (CURRENT)
+
+Statuses (PhaseStatus)
+- NOT_STARTED
+- ACTIVE
+- BLOCKED
+- COMPLETED
+
+Activate (POST /phases/:id/activate)
+- Requirements:
+  - project exists and is ACTIVE
+  - phase exists and status is NOT_STARTED
+  - previous phase (if any) is COMPLETED
+  - no other ACTIVE phase for the same project
+- Effect: status -> ACTIVE
+
+Block (POST /phases/:id/block)
+- Requirements:
+  - reason provided
+  - project exists and is ACTIVE
+  - phase exists and status is ACTIVE
+- Effect:
+  - status -> BLOCKED
+  - notes append: [BLOCK] <reason>
+
+Unblock (POST /phases/:id/unblock)
+- Requirements:
+  - project exists and is ACTIVE
+  - phase exists and status is BLOCKED
+- Effect:
+  - status -> ACTIVE
+  - notes append: [UNBLOCK] <reason> if provided
+
+Complete (POST /phases/:id/complete)
+- Requirements:
+  - project exists and is ACTIVE
+  - phase exists and status is ACTIVE
+  - no open milestones in this phase
+  - no pending approvals in this phase (status REQUESTED)
+  - required fields set for the phase type
+- Effect: status -> COMPLETED
+
+Required fields by phase type
+- IDEA: problem_statement, initial_idea, early_risks
+- ANALYSIS: requirements_summary, technical_analysis, risk_assessment, cost_time_estimates
+- PMV: scope_definition, in_scope, out_of_scope, acceptance_criteria, pmv_deliverables
+- BUILD: approved_scope, implementation_notes, change_log
+- SUPPORT: closure_criteria
+

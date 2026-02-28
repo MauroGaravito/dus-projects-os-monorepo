@@ -1,0 +1,24 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+UI SCREEN 05 - DOCUMENTS (CURRENT API MAPPING)
+
+Purpose
+- Display and manage project documents (metadata only).
+
+API
+- POST /documents
+- GET /documents?project_id=...
+- GET /documents/:id
+- PATCH /documents/:id
+- DELETE /documents/:id
+
+Notes
+- No file upload or storage handling.
+

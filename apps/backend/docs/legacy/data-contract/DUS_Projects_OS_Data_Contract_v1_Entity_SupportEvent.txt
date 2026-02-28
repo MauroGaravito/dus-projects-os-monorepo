@@ -1,0 +1,30 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - DATA CONTRACT (CURRENT)
+ENTITY: SUPPORT EVENT
+
+Source of truth: prisma/schema.prisma
+
+Identity
+- support_event_id (uuid)
+- project_id (string)
+- type (SupportEventType): NOTE, INCIDENT, DECISION, ACTION
+- title (string)
+- description (string)
+- created_by (string)
+- created_at (DateTime)
+
+Relationships
+- project
+- created_by_user
+
+Notes (current behavior)
+- CRUD implemented; log cronologico (no ticketing/automatizacion).
+

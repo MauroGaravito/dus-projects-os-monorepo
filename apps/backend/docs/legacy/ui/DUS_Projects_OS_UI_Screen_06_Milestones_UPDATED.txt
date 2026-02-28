@@ -1,0 +1,30 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+UI SCREEN 06 - MILESTONES (CURRENT API MAPPING)
+
+Purpose
+- Create and manage milestones for the active phase.
+
+API
+- POST /milestones
+- POST /milestones/:id/complete
+- POST /milestones/:id/block
+- POST /milestones/:id/unblock
+
+Create payload (required)
+- project_id
+- phase_id
+- phase_type
+- name
+
+Notes
+- complete requires notes in request or existing milestone notes.
+- block requires a reason.
+

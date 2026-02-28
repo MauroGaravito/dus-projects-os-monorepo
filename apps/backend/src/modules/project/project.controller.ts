@@ -1,0 +1,138 @@
+import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Prisma, UserRole } from '@prisma/client';
+import { Roles } from '../../auth/roles.decorator';
+import { ProjectFlowService } from './project-flow.service';
+import { ProjectService } from './project.service';
+import { IdeaService } from './idea.service';
+import { AnalysisService } from './analysis.service';
+import { TimeEntryService } from './time-entry.service';
+import { CreateProjectDto } from './dto/create-project.dto';
+import { UpdateProjectPlanningDto } from './dto/update-project-planning.dto';
+import { CreateIdeaDto } from './dto/create-idea.dto';
+import { UpdateIdeaDto } from './dto/update-idea.dto';
+import { CreateAnalysisDto } from './dto/create-analysis.dto';
+import { ProjectTransitionDto } from './dto/project-transition.dto';
+
+type RequestUser = { user?: { userId?: string; role?: UserRole } };
+
+@Controller('projects')
+export class ProjectController {
+  constructor(
+    private readonly projectService: ProjectService,
+    private readonly projectFlowService: ProjectFlowService,
+    private readonly ideaService: IdeaService,
+    private readonly analysisService: AnalysisService,
+    private readonly timeEntryService: TimeEntryService,
+  ) {}
+
+  @Post()
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  create(@Body() body: CreateProjectDto, @Req() req: RequestUser) {
+    return this.projectService.create({
+      ...body,
+      created_by: req.user?.userId,
+    });
+  }
+
+  @Get()
+  findAll() {
+    return this.projectService.findAll();
+  }
+
+  @Get(':id')
+  findById(@Param('id') id: string) {
+    return this.projectService.findById(id);
+  }
+
+  @Get(':id/pmv-readiness')
+  getPmvReadiness(@Param('id') id: string) {
+    return this.projectService.getPmvReadiness(id);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  updatePlanning(
+    @Param('id') id: string,
+    @Body() body: UpdateProjectPlanningDto,
+    @Req() req: RequestUser,
+  ) {
+    return this.projectService.updatePlanning(id, req.user ?? {}, body ?? {});
+  }
+
+  @Post(':id/time-entries')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  createTimeEntry(
+    @Param('id') id: string,
+    @Body() body: { hours?: number; note?: string },
+    @Req() req: RequestUser,
+  ) {
+    return this.timeEntryService.createTimeEntry(id, req.user ?? {}, body ?? {});
+  }
+
+  @Get(':id/time-entries')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  listTimeEntries(@Param('id') id: string, @Req() req: RequestUser, @Query('phase') phase?: string) {
+    return this.timeEntryService.listTimeEntries(id, req.user ?? {}, phase);
+  }
+
+  @Get(':id/idea')
+  getIdea(@Param('id') id: string) {
+    return this.ideaService.getByProjectId(id);
+  }
+
+  @Post(':id/idea')
+  createIdea(@Param('id') id: string, @Body() body: CreateIdeaDto) {
+    return this.ideaService.create(id, {
+      description: body.description,
+      sources: body.sources as Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput,
+    });
+  }
+
+  @Patch(':id/idea')
+  updateIdea(@Param('id') id: string, @Body() body: UpdateIdeaDto) {
+    return this.ideaService.update(id, {
+      description: body.description,
+      sources: body.sources as Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput,
+    });
+  }
+
+  @Get(':id/analysis')
+  getAnalysis(@Param('id') id: string) {
+    return this.analysisService.getByProjectId(id);
+  }
+
+  @Post(':id/analysis')
+  createAnalysis(@Param('id') id: string, @Body() body: CreateAnalysisDto) {
+    return this.analysisService.create(id, body);
+  }
+
+  @Post(':id/activate')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  activate(@Param('id') id: string) {
+    return this.projectFlowService.transition(id, 'activate');
+  }
+
+  @Post(':id/hold')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  hold(@Param('id') id: string, @Body() body: ProjectTransitionDto) {
+    return this.projectFlowService.transition(id, 'hold', body.reason);
+  }
+
+  @Post(':id/resume')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  resume(@Param('id') id: string) {
+    return this.projectFlowService.transition(id, 'resume');
+  }
+
+  @Post(':id/cancel')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  cancel(@Param('id') id: string, @Body() body: ProjectTransitionDto) {
+    return this.projectFlowService.transition(id, 'cancel', body.reason);
+  }
+
+  @Post(':id/close')
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  close(@Param('id') id: string, @Body() body: ProjectTransitionDto) {
+    return this.projectFlowService.transition(id, 'close', body.reason);
+  }
+}

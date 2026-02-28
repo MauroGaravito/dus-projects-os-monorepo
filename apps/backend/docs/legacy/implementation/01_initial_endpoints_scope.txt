@@ -1,0 +1,79 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - IMPLEMENTATION SCOPE (CURRENT)
+
+This file reflects the endpoints implemented in the NestJS backend.
+
+API BASE
+- http://localhost:3000
+
+AUTH
+- GET /auth/health
+- POST /auth/login
+- POST /auth/refresh
+- POST /auth/logout
+
+PROJECTS
+- POST /projects
+- GET /projects
+- GET /projects/:id
+- POST /projects/:id/activate
+- POST /projects/:id/hold
+- POST /projects/:id/resume
+- POST /projects/:id/cancel
+- POST /projects/:id/close
+
+PHASES
+- POST /phases/:id/activate
+- POST /phases/:id/complete
+- POST /phases/:id/block
+- POST /phases/:id/unblock
+
+APPROVALS
+- POST /approvals
+- POST /approvals/:id/request
+- POST /approvals/:id/approve
+- POST /approvals/:id/reject
+- POST /approvals/:id/cancel
+
+MILESTONES
+- POST /milestones
+- POST /milestones/:id/complete
+- POST /milestones/:id/block
+- POST /milestones/:id/unblock
+
+EXPENSES
+- POST /expenses
+- PATCH /expenses/:id
+- POST /expenses/:id/approve
+- POST /expenses/:id/reject
+- POST /expenses/:id/pay
+- GET /projects/:projectId/expenses
+
+DOCUMENTS
+- POST /documents
+- GET /documents?project_id=...
+- GET /documents/:id
+- PATCH /documents/:id
+- DELETE /documents/:id
+
+SUPPORT EVENTS
+- POST /support-events
+- GET /support-events?project_id=...
+- GET /support-events/:id
+- PATCH /support-events/:id
+- DELETE /support-events/:id
+
+USERS (ADMIN only)
+- POST /users
+- GET /users
+- GET /users/:id
+- PATCH /users/:id
+

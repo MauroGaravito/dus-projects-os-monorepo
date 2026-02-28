@@ -1,0 +1,39 @@
+{
+  "name": "dus-projects-os-frontend",
+  "version": "1.0.0",
+  "description": "Frontend for DUS Projects OS. This app connects to the existing NestJS + Prisma backend and is designed for end-to-end testing of real workflows.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MauroGaravito/dus-projects-os-frontend.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/MauroGaravito/dus-projects-os-frontend/issues"
+  },
+  "homepage": "https://github.com/MauroGaravito/dus-projects-os-frontend#readme",
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@mui/icons-material": "^7.3.7",
+    "@mui/material": "^7.3.1",
+    "axios": "^1.13.2",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-router-dom": "^7.12.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.8",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1"
+  }
+}

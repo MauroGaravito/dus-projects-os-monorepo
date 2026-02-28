@@ -1,0 +1,52 @@
+DEPRECATED (read-only)
+This .txt file is kept for history. Canonical docs:
+- README-BACKEND.md
+- docs/DUS_Projects_OS_Master_Document_v1.md
+- docs/data-contract/DUS_Projects_OS_Data_Contract_v1.md
+- docs/implementation/API.md
+- docs/INDEX.md
+
+---
+DUS PROJECTS OS - TECH STACK (CURRENT)
+
+Backend
+- Node.js
+- TypeScript
+- NestJS
+- Prisma ORM
+- JWT (login + refresh + guards enforced)
+
+Database
+- PostgreSQL
+
+Object Storage
+- MinIO (configured via env, not implemented in services yet)
+
+Frontend
+- React
+- Vite
+- TypeScript
+
+Infrastructure
+- Docker
+- Docker Compose
+
+Runtime URLs
+- Backend: http://localhost:3000
+- Frontend: http://localhost:5173
+
+CORS
+- Enabled for http://localhost:5173 with credentials
+
+Environment Variables (used by backend)
+- PORT
+- DATABASE_URL
+- JWT_SECRET
+- JWT_EXPIRES_IN
+- MINIO_ENDPOINT
+- MINIO_PORT
+- MINIO_USE_SSL
+- MINIO_ACCESS_KEY
+- MINIO_SECRET_KEY
+- MINIO_BUCKET
+
