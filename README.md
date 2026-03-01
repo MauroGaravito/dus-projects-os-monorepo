@@ -1,75 +1,64 @@
 # DUS Projects OS Monorepo
 
-Monorepo oficial de DUS Projects OS.
+DUS Projects OS is a governance-first project execution platform.
 
-Stack actual:
-- Backend: NestJS + Prisma + PostgreSQL
-- Frontend: React + Vite
-- Orquestación: Docker Compose
-- Monorepo: Turborepo + npm workspaces
+It combines:
+- Backend API: NestJS + Prisma + PostgreSQL
+- Frontend app: React + Vite (served by Nginx in Docker)
+- Object storage: MinIO
+- Monorepo tooling: npm workspaces + Turborepo
 
-## Estado actual
+## Quickstart (Local)
 
-El sistema está operativo end-to-end para:
-- gobernanza de fases `IDEA -> ANALYSIS -> PMV -> BUILD -> SUPPORT`
-- approvals y gates en backend
-- workspace de BUILD
-- skills por fase con auditoría
-- memoria persistente por proyecto/fase
-- AI Personality Engine (perfil activo)
+Prerequisites:
+- Node.js 20.x (repo engine target: `>=20 <21`)
+- npm 10.x
+- Docker Desktop
 
-## Estructura
-
-- `apps/backend`: API y reglas de negocio
-- `apps/frontend`: UI
-- `packages/config`: configuración compartida
-- `packages/types`: tipos compartidos
-- `docs`: documentación canónica centralizada
-
-## Comandos raíz
-
-- `npm run dev`
-- `npm run build`
-- `npm run test`
-- `npm run lint`
-
-## Levantar local con Docker
-
-1. `docker compose up --build -d`
-2. Frontend: `http://localhost:5173`
-3. Backend: `http://localhost:3000`
-
-Credenciales seed por defecto:
-- `admin@dusos.local / Admin123!`
-
-## Configuración AI (OpenAI)
-
-En `apps/backend/.env`:
-
-```env
-AI_PROVIDER=openai
-OPENAI_API_KEY=tu_api_key
-OPENAI_MODEL=gpt-4o-mini
-```
-
-Luego:
-
+1. Install dependencies:
 ```bash
-docker compose up --build -d backend
+npm install
 ```
 
-## Documentación canónica
+2. Copy backend env and set required values:
+```bash
+copy apps\\backend\\.env.example apps\\backend\\.env
+```
+Set at minimum in `apps/backend/.env`:
+- `JWT_SECRET`
+- `DATABASE_URL` / `SHADOW_DATABASE_URL`
+- `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (required only for empty DB bootstrap)
 
-- `docs/README.md` (índice)
-- `docs/RULES.md` (reglas de negocio y seguridad)
-- `docs/architecture.md` (arquitectura actual)
-- `docs/OPERATIONS.md` (operación local, docker, validación)
-- `apps/backend/docs/implementation/API.md` (contrato HTTP vigente)
-- `apps/backend/docs/implementation/AI_EXECUTION_INTEGRATION_REPORT.md` (arquitectura AI, skills, memory, personality)
+3. Start stack:
+```bash
+docker compose up --build -d
+```
 
-## Regla de documentación
+4. Open:
+- Frontend: `http://localhost:5173`
+- Backend health: `http://localhost:3000/auth/health`
 
-Toda documentación nueva o cambios de comportamiento deben actualizar primero:
-1. `docs/README.md`
-2. documento canónico correspondiente
-3. referencias en `README.md` raíz
+## Repo Map
+
+- `apps/backend`: API, domain rules, Prisma schema/migrations, seed
+- `apps/frontend`: SPA UI
+- `packages/config`: shared config package
+- `packages/types`: shared types package
+- `docs`: canonical project documentation
+
+## Canonical Docs
+
+- [Documentation Index](docs/README.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Operations](docs/OPERATIONS.md)
+- [Security](docs/SECURITY.md)
+- [Development](docs/DEVELOPMENT.md)
+- [User Manual](docs/USER_MANUAL.md)
+- [Evaluation](docs/EVALUATION.md)
+- [Changelog](docs/CHANGELOG.md)
+- [Glossary](docs/GLOSSARY.md)
+
+## Freeze Status
+
+- Release branch: `release/p1-formalization-local-rc`
+- Release tag: `v1.0.0-controlled-production`

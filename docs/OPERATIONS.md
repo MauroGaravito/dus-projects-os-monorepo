@@ -1,73 +1,112 @@
-# Operaci贸n local
+# Operations
 
-## 1. Requisitos
+## Scope
+
+This runbook is for local controlled-production style operations.
+
+## Prerequisites
 
 - Docker Desktop
-- Node 20.x
+- Node.js 20.x
 - npm 10.x
 
-## 2. Levantar stack completo
+## Environment Setup
 
+1. Copy env template:
+```bash
+copy apps\\backend\\.env.example apps\\backend\\.env
+```
+
+2. In `apps/backend/.env`, set required values:
+- `JWT_SECRET` (required)
+- `DATABASE_URL`
+- `SHADOW_DATABASE_URL`
+- `SEED_ADMIN_EMAIL` (required only for empty DB seed)
+- `SEED_ADMIN_PASSWORD` (required only for empty DB seed)
+
+## Start/Stop
+
+Start full stack from repo root:
 ```bash
 docker compose up --build -d
 ```
 
-Servicios:
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:3000`
-- Postgres: `localhost:5432`
+Stop stack:
+```bash
+docker compose down
+```
 
-## 3. Reinicio limpio
-
+Reset volumes (destructive local reset):
 ```bash
 docker compose down -v
-docker compose up --build -d
 ```
 
-## 4. Migraciones y seed
+## Health and Logs
 
-El backend ejecuta startup en orden:
-1. espera postgres
+Backend health endpoint:
+- `GET http://localhost:3000/auth/health`
+
+Check service status:
+```bash
+docker compose ps
+```
+
+Tail backend logs:
+```bash
+docker compose logs -f backend
+```
+
+Tail all logs:
+```bash
+docker compose logs -f
+```
+
+## Migrations and Seed
+
+Container startup executes:
+1. wait-for-postgres
 2. `prisma migrate deploy`
 3. `prisma db seed`
-4. inicia NestJS
+4. app boot
 
-Comandos manuales (si necesitas diagn贸stico):
-
+Manual commands:
 ```bash
 docker compose exec backend npm run prisma:migrate:status
 docker compose exec backend npm run prisma:migrate:deploy
 docker compose exec backend npm run prisma:seed
 ```
 
-## 5. Configuraci贸n AI
+Expected seed behavior:
+- If DB has users/projects: seed prints `Seed skipped: database is not empty.`
+- If DB is empty and seed identity vars are missing: seed fails safely.
 
-Editar `apps/backend/.env`:
+## Backup / Restore (Local)
 
-```env
-AI_PROVIDER=openai
-OPENAI_API_KEY=tu_api_key
-OPENAI_MODEL=gpt-4o-mini
-```
-
-Aplicar cambio:
-
+Backup Postgres:
 ```bash
-docker compose up --build -d backend
+docker compose exec postgres pg_dump -U dus -d dus_projects_os > backup.sql
 ```
 
-## 6. Validaci贸n r谩pida
+Restore Postgres (from host file):
+```bash
+docker compose exec -T postgres psql -U dus -d dus_projects_os < backup.sql
+```
 
-1. Login: `admin@dusos.local / Admin123!`
-2. Entrar a proyecto en BUILD.
-3. Ejecutar skill con aprobaci贸n expl铆cita marcada.
-4. Verificar:
-   - output AI en UI
-   - audit en skills
-   - memoria operacional persistida
+## Troubleshooting
 
-## 7. Troubleshooting
+### Docker won抰 start (port conflicts)
+- Check active ports: `docker ps`
+- Stop conflicting containers/services using ports `3000`, `5173`, `5432`, `9000`, `9001`.
 
-- Si sale fallback AI: revisar `AI_PROVIDER` y API key.
-- Si falla startup backend: revisar logs de migraci贸n.
-- Si UI no refleja cambios: reconstruir frontend con `docker compose up --build -d frontend`.
+### Backend fails on startup
+- Validate env values in `apps/backend/.env`.
+- Check `docker compose logs backend` for migration or seed errors.
+- Ensure Postgres service is healthy.
+
+### 403 responses for OWNER
+- OWNER can access only owned project resources by design.
+- Verify ownership and authenticated user identity.
+
+### Login issues
+- Confirm seeded admin exists (only if DB was empty and seed identity env vars were set).
+- Validate JWT config and backend health endpoint.
