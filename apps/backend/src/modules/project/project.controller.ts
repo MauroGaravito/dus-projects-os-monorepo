@@ -36,18 +36,21 @@ export class ProjectController {
   }
 
   @Get()
-  findAll() {
-    return this.projectService.findAll();
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  findAll(@Req() req: RequestUser) {
+    return this.projectService.findAll(req.user ?? {});
   }
 
   @Get(':id')
-  findById(@Param('id') id: string) {
-    return this.projectService.findById(id);
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  findById(@Param('id') id: string, @Req() req: RequestUser) {
+    return this.projectService.findById(id, req.user ?? {});
   }
 
   @Get(':id/pmv-readiness')
-  getPmvReadiness(@Param('id') id: string) {
-    return this.projectService.getPmvReadiness(id);
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  getPmvReadiness(@Param('id') id: string, @Req() req: RequestUser) {
+    return this.projectService.getPmvReadiness(id, req.user ?? {});
   }
 
   @Patch(':id')
@@ -78,8 +81,9 @@ export class ProjectController {
   }
 
   @Get(':id/idea')
-  getIdea(@Param('id') id: string) {
-    return this.ideaService.getByProjectId(id);
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  getIdea(@Param('id') id: string, @Req() req: RequestUser) {
+    return this.ideaService.getByProjectId(id, req.user ?? {});
   }
 
   @Post(':id/idea')
@@ -99,8 +103,9 @@ export class ProjectController {
   }
 
   @Get(':id/analysis')
-  getAnalysis(@Param('id') id: string) {
-    return this.analysisService.getByProjectId(id);
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  getAnalysis(@Param('id') id: string, @Req() req: RequestUser) {
+    return this.analysisService.getByProjectId(id, req.user ?? {});
   }
 
   @Post(':id/analysis')

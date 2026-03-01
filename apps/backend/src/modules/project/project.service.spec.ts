@@ -12,11 +12,16 @@ describe('ProjectService updatePlanning', () => {
       findFirst: jest.fn(),
     },
   };
+  const accessPolicy = {
+    getReadRole: jest.fn(),
+    assertCanReadProject: jest.fn(),
+  };
 
-  const service = new ProjectService(prisma as any);
+  const service = new ProjectService(prisma as any, accessPolicy as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanReadProject.mockResolvedValue(undefined);
   });
 
   it('updates planning fields for admin', async () => {

@@ -63,6 +63,30 @@ export function inferProjectResolutionSources(
     return [{ type: 'projectBody', key: 'project_id' }];
   }
 
+  if (fullPath === '/documents') {
+    return [{ type: 'projectBody', key: 'project_id' }];
+  }
+
+  if (/^\/documents\/:id(\/|$)/.test(fullPath)) {
+    return [{ type: 'documentParam', key: 'id' }];
+  }
+
+  if (fullPath === '/support-events') {
+    return [{ type: 'projectBody', key: 'project_id' }];
+  }
+
+  if (/^\/support-events\/:id(\/|$)/.test(fullPath)) {
+    return [{ type: 'supportEventParam', key: 'id' }];
+  }
+
+  if (fullPath === '/expenses') {
+    return [{ type: 'projectBody', key: 'project_id' }];
+  }
+
+  if (/^\/expenses\/:id(\/|$)/.test(fullPath)) {
+    return [{ type: 'expenseParam', key: 'id' }];
+  }
+
   if (/^\/ai\/phases\/:projectId\/assist$/.test(fullPath)) {
     return [{ type: 'projectParam', key: 'projectId' }];
   }
@@ -86,6 +110,12 @@ export function looksProjectScopedMutatorPath(fullPath: string) {
     fullPath === '/memory' ||
     /^\/memory\/:[^/]+(\/|$)/.test(fullPath) ||
     fullPath === '/skills/:id/execute' ||
+    fullPath === '/documents' ||
+    /^\/documents\/:[^/]+(\/|$)/.test(fullPath) ||
+    fullPath === '/support-events' ||
+    /^\/support-events\/:[^/]+(\/|$)/.test(fullPath) ||
+    fullPath === '/expenses' ||
+    /^\/expenses\/:[^/]+(\/|$)/.test(fullPath) ||
     /^\/ai\/phases\/:[^/]+\/assist$/.test(fullPath)
   );
 }

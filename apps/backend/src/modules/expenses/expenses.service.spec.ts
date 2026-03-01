@@ -13,11 +13,17 @@ describe('ExpensesService', () => {
       findMany: jest.fn(),
     },
   };
+  const accessPolicy = {
+    assertCanMutateProject: jest.fn(),
+    assertCanReadProject: jest.fn(),
+  };
 
-  const service = new ExpensesService(prisma as any);
+  const service = new ExpensesService(prisma as any, accessPolicy as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
+    accessPolicy.assertCanReadProject.mockResolvedValue(undefined);
   });
 
   it('creates expense in DRAFT when project exists and amount is valid', async () => {
@@ -29,7 +35,7 @@ describe('ExpensesService', () => {
       amount: 100,
       category: 'Ops',
       description: 'Hosting',
-    });
+    }, 'owner-1');
 
     expect(prisma.expense.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -47,7 +53,7 @@ describe('ExpensesService', () => {
         amount: 100,
         category: 'Ops',
         description: 'Hosting',
-      }),
+      }, 'owner-1'),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
@@ -62,7 +68,7 @@ describe('ExpensesService', () => {
         amount: 50,
         category: 'Ops',
         description: 'Tooling',
-      }),
+      }, 'owner-1'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -77,7 +83,7 @@ describe('ExpensesService', () => {
     });
     prisma.expense.update.mockResolvedValue({ expense_id: 'e1' });
 
-    await service.updateExpense('e1', { amount: 20 });
+    await service.updateExpense('e1', { amount: 20 }, 'owner-1');
 
     expect(prisma.expense.update).toHaveBeenCalled();
   });
@@ -92,7 +98,7 @@ describe('ExpensesService', () => {
       state: ExpenseState.APPROVED,
     });
 
-    await expect(service.updateExpense('e1', { amount: 20 })).rejects.toBeInstanceOf(
+    await expect(service.updateExpense('e1', { amount: 20 }, 'owner-1')).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });
@@ -105,7 +111,7 @@ describe('ExpensesService', () => {
     });
     prisma.expense.update.mockResolvedValue({ expense_id: 'e1', state: ExpenseState.APPROVED });
 
-    await service.approveExpense('e1');
+    await service.approveExpense('e1', 'owner-1');
 
     expect(prisma.expense.update).toHaveBeenCalledWith({
       where: { expense_id: 'e1' },
@@ -120,7 +126,7 @@ describe('ExpensesService', () => {
       state: ExpenseState.DRAFT,
     });
 
-    await expect(service.approveExpense('e1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.approveExpense('e1', 'owner-1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects only from DRAFT with reason', async () => {
@@ -130,7 +136,7 @@ describe('ExpensesService', () => {
     });
     prisma.expense.update.mockResolvedValue({ expense_id: 'e1', state: ExpenseState.REJECTED });
 
-    await service.rejectExpense('e1', 'invalid');
+    await service.rejectExpense('e1', 'invalid', 'owner-1');
 
     expect(prisma.expense.update).toHaveBeenCalledWith({
       where: { expense_id: 'e1' },
@@ -139,7 +145,7 @@ describe('ExpensesService', () => {
   });
 
   it('rejects without reason', async () => {
-    await expect(service.rejectExpense('e1', '')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.rejectExpense('e1', '', 'owner-1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('pays only from APPROVED', async () => {
@@ -149,7 +155,7 @@ describe('ExpensesService', () => {
     });
     prisma.expense.update.mockResolvedValue({ expense_id: 'e1', state: ExpenseState.PAID });
 
-    await service.markAsPaid('e1');
+    await service.markAsPaid('e1', 'owner-1');
 
     expect(prisma.expense.update).toHaveBeenCalledWith({
       where: { expense_id: 'e1' },
@@ -161,7 +167,7 @@ describe('ExpensesService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1' });
     prisma.expense.findMany.mockResolvedValue([{ expense_id: 'e1' }]);
 
-    const result = await service.getExpensesByProject('p1');
+    const result = await service.getExpensesByProject('p1', { userId: 'owner-1', role: undefined });
 
     expect(result).toHaveLength(1);
   });

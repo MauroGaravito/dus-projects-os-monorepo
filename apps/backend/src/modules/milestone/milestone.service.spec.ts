@@ -20,6 +20,7 @@ describe('MilestoneService', () => {
   };
   const accessPolicy = {
     assertCanMutateProject: jest.fn(),
+    assertCanReadProject: jest.fn(),
   };
 
   const service = new MilestoneService(prisma as any, accessPolicy as any);
@@ -27,6 +28,7 @@ describe('MilestoneService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
+    accessPolicy.assertCanReadProject.mockResolvedValue(undefined);
   });
 
   it('returns true when there are open milestones', async () => {
@@ -164,7 +166,7 @@ describe('MilestoneService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1' });
     prisma.milestone.findMany.mockResolvedValue([{ milestone_id: 'm1' }]);
 
-    const result = await service.listByProject('p1');
+    const result = await service.listByProject('p1', { userId: 'owner-1', role: undefined });
 
     expect(result).toEqual([{ milestone_id: 'm1' }]);
     expect(prisma.milestone.findMany).toHaveBeenCalledWith({
@@ -174,6 +176,6 @@ describe('MilestoneService', () => {
   });
 
   it('rejects list when project id is missing', async () => {
-    await expect(service.listByProject('')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.listByProject('', { userId: 'owner-1', role: undefined })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

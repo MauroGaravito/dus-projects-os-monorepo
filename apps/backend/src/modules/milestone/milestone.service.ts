@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MilestoneStatus, PhaseStatus, PhaseType, ProjectState } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
 import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
@@ -284,10 +285,11 @@ export class MilestoneService {
     });
   }
 
-  async listByProject(projectId: string) {
+  async listByProject(projectId: string, user: AuthUser) {
     if (!projectId) {
       throw new BadRequestException('Project id is required');
     }
+    await this.accessPolicy.assertCanReadProject(projectId, user);
 
     const project = await this.prisma.project.findUnique({ where: { project_id: projectId } });
     if (!project) {

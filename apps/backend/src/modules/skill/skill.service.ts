@@ -85,9 +85,12 @@ export class SkillService {
 
     const requestedTools = this.normalizeTools(dto.tools ?? []);
     this.ensureToolsAllowed(skill, requestedTools);
-    await this.ensureToolsAllowedByPhase(project.project_id, skill.phase, requestedTools);
+    await this.ensureToolsAllowedByPhase(project.project_id, skill.phase, requestedTools, userId);
 
-    const context = await this.phaseAiService.getPhaseContext(project.project_id, skill.phase);
+    const context = await this.phaseAiService.getPhaseContext(project.project_id, skill.phase, {
+      userId,
+      role: undefined,
+    });
     const template = SKILL_TEMPLATES[skill.name];
     const aiProfile = await this.aiProfileService.getActiveProfile();
     this.ensureProfileToolsAllowed(aiProfile, requestedTools);
@@ -226,8 +229,16 @@ export class SkillService {
     }
   }
 
-  private async ensureToolsAllowedByPhase(projectId: string, phase: PhaseType, tools: string[]) {
-    const capabilities = await this.phaseAiService.getCapabilities(projectId, phase);
+  private async ensureToolsAllowedByPhase(
+    projectId: string,
+    phase: PhaseType,
+    tools: string[],
+    userId: string,
+  ) {
+    const capabilities = await this.phaseAiService.getCapabilities(projectId, phase, {
+      userId,
+      role: undefined,
+    });
     const phaseTools = new Set([
       ...capabilities.tools.map((tool) => tool.id.toLowerCase()),
       ...PHASE_DEFAULT_TOOL_ALLOWLIST[phase].map((tool) => tool.toLowerCase()),

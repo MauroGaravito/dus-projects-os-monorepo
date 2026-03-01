@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PhaseType, ProjectState } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { ExternalApiConnector } from './connectors/external-api.connector';
@@ -22,10 +24,11 @@ export class PhaseAiService {
     private readonly vscodeConnector: VscodeConnector,
     private readonly openClawConnector: OpenClawConnector,
     private readonly externalApiConnector: ExternalApiConnector,
+    private readonly accessPolicy: ProjectAccessPolicy,
   ) {}
 
-  async getCapabilities(projectId: string, phase: PhaseType) {
-    await this.ensureProject(projectId);
+  async getCapabilities(projectId: string, phase: PhaseType, user: AuthUser) {
+    await this.ensureProject(projectId, user);
     const allTools = {
       vscode_api: this.vscodeConnector.describeCapabilities(),
       openclaw: this.openClawConnector.describeCapabilities(),
@@ -56,8 +59,8 @@ export class PhaseAiService {
     };
   }
 
-  async getPhaseContext(projectId: string, phase: PhaseType) {
-    const project = await this.ensureProject(projectId);
+  async getPhaseContext(projectId: string, phase: PhaseType, user: AuthUser) {
+    const project = await this.ensureProject(projectId, user);
     const ideaPhase = project.phases.find((item) => item.phase_type === PhaseType.IDEA);
     const analysisPhase = project.phases.find((item) => item.phase_type === PhaseType.ANALYSIS);
     const pmvPhase = project.phases.find((item) => item.phase_type === PhaseType.PMV);
@@ -153,12 +156,17 @@ export class PhaseAiService {
       approved_tools?: string[];
       user_approval: boolean;
     },
+    actorId: string,
   ) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (!data.user_approval) {
       throw new BadRequestException('Explicit user approval is required before AI assistance');
     }
-    const capabilities = await this.getCapabilities(projectId, data.phase);
-    const context = await this.getPhaseContext(projectId, data.phase);
+    const user = { userId: actorId, role: undefined };
+    const capabilities = await this.getCapabilities(projectId, data.phase, user);
+    const context = await this.getPhaseContext(projectId, data.phase, user);
     const approvedTools = data.approved_tools ?? [];
     const requestedToolsAreAllowed = approvedTools.every((toolId) =>
       capabilities.tools.some((tool) => tool.id === toolId),
@@ -199,7 +207,8 @@ export class PhaseAiService {
     };
   }
 
-  private async ensureProject(projectId: string) {
+  private async ensureProject(projectId: string, user: AuthUser) {
+    await this.accessPolicy.assertCanReadProject(projectId, user);
     const project = await this.prisma.project.findUnique({
       where: { project_id: projectId },
       include: {
@@ -219,4 +228,3 @@ export class PhaseAiService {
     return project;
   }
 }
-

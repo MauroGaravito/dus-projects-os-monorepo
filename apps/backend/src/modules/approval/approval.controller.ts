@@ -25,8 +25,9 @@ export class ApprovalController {
   }
 
   @Get()
-  list(@Query('project_id') projectId?: string, @Query('phase_id') phaseId?: string) {
-    return this.approvalService.listByProject(projectId ?? '', phaseId);
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  list(@Query('project_id') projectId: string, @Query('phase_id') phaseId: string | undefined, @Req() req: { user?: AuthUser }) {
+    return this.approvalService.listByProject(projectId, phaseId, req.user ?? {});
   }
 
   @Post(':id/request')

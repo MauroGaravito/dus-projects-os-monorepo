@@ -15,11 +15,16 @@ import {
   ProjectState,
   UserRole,
 } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class ProjectService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   async create(data: {
     name: string;
@@ -85,11 +90,15 @@ export class ProjectService {
     return `${prefix}${padded}`;
   }
 
-  async findAll() {
-    return this.prisma.project.findMany();
+  async findAll(user: AuthUser) {
+    const role = await this.accessPolicy.getReadRole(user);
+    return this.prisma.project.findMany({
+      where: role === UserRole.OWNER ? { owner_id: user.userId } : undefined,
+    });
   }
 
-  async findById(projectId: string) {
+  async findById(projectId: string, user: AuthUser) {
+    await this.accessPolicy.assertCanReadProject(projectId, user);
     const project = await this.prisma.project.findUnique({
       where: { project_id: projectId },
       include: {
@@ -239,10 +248,11 @@ export class ProjectService {
       data: updateData,
     });
 
-    return this.findById(projectId);
+    return this.findById(projectId, user);
   }
 
-  async getPmvReadiness(projectId: string) {
+  async getPmvReadiness(projectId: string, user: AuthUser) {
+    await this.accessPolicy.assertCanReadProject(projectId, user);
     const project = await this.prisma.project.findUnique({
       where: { project_id: projectId },
       include: {

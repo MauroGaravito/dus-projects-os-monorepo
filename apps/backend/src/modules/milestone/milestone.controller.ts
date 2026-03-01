@@ -22,8 +22,9 @@ export class MilestoneController {
   }
 
   @Get()
-  list(@Query('project_id') projectId?: string) {
-    return this.milestoneService.listByProject(projectId ?? '');
+  @Roles(UserRole.ADMIN, UserRole.OWNER)
+  list(@Query('project_id') projectId: string, @Req() req: { user?: AuthUser }) {
+    return this.milestoneService.listByProject(projectId, req.user ?? {});
   }
 
   @Patch(':id')

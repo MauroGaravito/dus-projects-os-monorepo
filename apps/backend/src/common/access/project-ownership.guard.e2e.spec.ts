@@ -10,6 +10,7 @@ describe('ProjectOwnershipGuard (e2e-min)', () => {
   } as unknown as Reflector;
 
   const prisma = {
+    user: { findUnique: jest.fn() },
     project: { findUnique: jest.fn() },
     phase: { findUnique: jest.fn() },
     approval: { findUnique: jest.fn() },
@@ -42,6 +43,13 @@ describe('ProjectOwnershipGuard (e2e-min)', () => {
     jest.clearAllMocks();
     reflector.getAllAndOverride = jest.fn().mockReturnValue([{ type: 'projectParam', key: 'id' }]);
     resolver.resolveProjectId.mockResolvedValue('p1');
+    prisma.user.findUnique.mockImplementation(({ where }: { where: { user_id: string } }) => {
+      if (where.user_id === 'admin-1') return Promise.resolve({ role: UserRole.ADMIN, is_active: true });
+      if (where.user_id === 'owner-1' || where.user_id === 'owner-2') {
+        return Promise.resolve({ role: UserRole.OWNER, is_active: true });
+      }
+      return Promise.resolve(null);
+    });
   });
 
   it('Caso 1: owner real muta su proyecto -> permitido', async () => {

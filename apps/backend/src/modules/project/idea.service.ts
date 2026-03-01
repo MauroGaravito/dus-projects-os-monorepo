@@ -1,12 +1,18 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PhaseType, Prisma } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class IdeaService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
-  async getByProjectId(projectId: string) {
+  async getByProjectId(projectId: string, user: AuthUser) {
+    await this.accessPolicy.assertCanReadProject(projectId, user);
     const project = await this.prisma.project.findUnique({
       where: { project_id: projectId },
       select: { project_id: true },

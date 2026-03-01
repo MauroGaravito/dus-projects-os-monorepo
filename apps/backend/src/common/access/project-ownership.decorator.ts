@@ -8,6 +8,9 @@ export type ProjectResolutionSourceType =
   | 'approvalParam'
   | 'milestoneParam'
   | 'memoryParam'
+  | 'documentParam'
+  | 'supportEventParam'
+  | 'expenseParam'
   | 'projectBody'
   | 'phaseBody';
 

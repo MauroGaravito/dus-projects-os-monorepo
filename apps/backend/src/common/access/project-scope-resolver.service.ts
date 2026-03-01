@@ -79,6 +79,39 @@ export class ProjectScopeResolverService {
       return memory.project_id;
     }
 
+    if (source.type === 'documentParam') {
+      const document = await this.prisma.document.findUnique({
+        where: { document_id: rawValue },
+        select: { project_id: true },
+      });
+      if (!document) {
+        throw new NotFoundException('Document not found');
+      }
+      return document.project_id;
+    }
+
+    if (source.type === 'supportEventParam') {
+      const supportEvent = await this.prisma.supportEvent.findUnique({
+        where: { support_event_id: rawValue },
+        select: { project_id: true },
+      });
+      if (!supportEvent) {
+        throw new NotFoundException('Support event not found');
+      }
+      return supportEvent.project_id;
+    }
+
+    if (source.type === 'expenseParam') {
+      const expense = await this.prisma.expense.findUnique({
+        where: { expense_id: rawValue },
+        select: { project_id: true },
+      });
+      if (!expense) {
+        throw new NotFoundException('Expense not found');
+      }
+      return expense.project_id;
+    }
+
     return null;
   }
 

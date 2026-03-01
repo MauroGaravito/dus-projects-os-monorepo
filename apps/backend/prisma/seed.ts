@@ -18,20 +18,12 @@ import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
-async function ensureAdminUser() {
-  const adminEmail = process.env.SEED_ADMIN_EMAIL ?? 'admin@dusos.local';
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin123!';
+async function ensureAdminUser(adminEmail: string, adminPassword: string) {
   const passwordHash = await bcrypt.hash(adminPassword, 10);
 
-  return prisma.user.upsert({
-    where: { email: adminEmail },
-    create: {
+  return prisma.user.create({
+    data: {
       email: adminEmail,
-      password_hash: passwordHash,
-      role: UserRole.ADMIN,
-      is_active: true,
-    },
-    update: {
       password_hash: passwordHash,
       role: UserRole.ADMIN,
       is_active: true,
@@ -592,7 +584,24 @@ async function ensureDefaultAiProfile() {
 }
 
 async function main() {
-  const admin = await ensureAdminUser();
+  const [userCount, projectCount] = await Promise.all([
+    prisma.user.count(),
+    prisma.project.count(),
+  ]);
+  if (userCount > 0 || projectCount > 0) {
+    console.log('Seed skipped: database is not empty.');
+    return;
+  }
+
+  const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!adminEmail || !adminPassword) {
+    throw new Error(
+      'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required when seeding an empty database.',
+    );
+  }
+
+  const admin = await ensureAdminUser(adminEmail, adminPassword);
   await ensureDemoProject(admin.user_id);
   await ensureSkills();
   await ensureDefaultAiProfile();

@@ -16,11 +16,15 @@ describe('AnalysisService', () => {
       findFirst: jest.fn(),
     },
   };
+  const accessPolicy = {
+    assertCanReadProject: jest.fn(),
+  };
 
-  const service = new AnalysisService(prisma as any);
+  const service = new AnalysisService(prisma as any, accessPolicy as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accessPolicy.assertCanReadProject.mockResolvedValue(undefined);
   });
 
   it('updates analysis when it exists and project is in ANALYSIS phase', async () => {
@@ -88,7 +92,7 @@ describe('AnalysisService', () => {
     prisma.project.findUnique.mockResolvedValue({ project_id: 'p1' });
     prisma.analysis.findUnique.mockResolvedValue({ analysis_id: 'a1', project_id: 'p1' });
 
-    const result = await service.getByProjectId('p1');
+    const result = await service.getByProjectId('p1', { userId: 'owner-1', role: undefined });
 
     expect(result).toEqual({ analysis_id: 'a1', project_id: 'p1' });
   });

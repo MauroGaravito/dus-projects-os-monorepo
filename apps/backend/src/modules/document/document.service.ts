@@ -1,10 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DocumentType } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class DocumentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   async create(data: {
     project_id: string;
@@ -19,6 +24,7 @@ export class DocumentService {
     }
 
     await this.ensureProjectExists(data.project_id);
+    await this.accessPolicy.assertCanMutateProject(data.project_id, { userId: data.created_by });
 
     return this.prisma.document.create({
       data: {
@@ -32,11 +38,12 @@ export class DocumentService {
     });
   }
 
-  async findAll(projectId?: string) {
+  async findAll(projectId: string, user: AuthUser) {
     if (!projectId) {
       throw new BadRequestException('project_id is required');
     }
     await this.ensureProjectExists(projectId);
+    await this.accessPolicy.assertCanReadProject(projectId, user);
 
     return this.prisma.document.findMany({
       where: { project_id: projectId },
@@ -44,18 +51,23 @@ export class DocumentService {
     });
   }
 
-  async findById(id: string) {
+  async findById(id: string, user: AuthUser) {
     const document = await this.prisma.document.findUnique({ where: { document_id: id } });
     if (!document) {
       throw new NotFoundException('Document not found');
     }
+    await this.accessPolicy.assertCanReadProject(document.project_id, user);
     return document;
   }
 
   async update(
     id: string,
     data: { name?: string; type?: DocumentType; description?: string; external_url?: string },
+    actorId: string,
   ) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (
       data.name === undefined &&
       data.type === undefined &&
@@ -69,6 +81,7 @@ export class DocumentService {
     if (!existing) {
       throw new NotFoundException('Document not found');
     }
+    await this.accessPolicy.assertCanMutateProject(existing.project_id, { userId: actorId });
 
     return this.prisma.document.update({
       where: { document_id: id },
@@ -81,11 +94,15 @@ export class DocumentService {
     });
   }
 
-  async remove(id: string) {
+  async remove(id: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const existing = await this.prisma.document.findUnique({ where: { document_id: id } });
     if (!existing) {
       throw new NotFoundException('Document not found');
     }
+    await this.accessPolicy.assertCanMutateProject(existing.project_id, { userId: actorId });
     return this.prisma.document.delete({ where: { document_id: id } });
   }
 

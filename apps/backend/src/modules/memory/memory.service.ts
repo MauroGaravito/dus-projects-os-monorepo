@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { MemoryType, PhaseType, Prisma } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
 import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateMemoryDto } from './dto/create-memory.dto';
@@ -19,7 +20,8 @@ export class MemoryService {
     private readonly accessPolicy: ProjectAccessPolicy,
   ) {}
 
-  async list(projectId: string, phase?: PhaseType) {
+  async list(projectId: string, phase: PhaseType | undefined, user: AuthUser) {
+    await this.accessPolicy.assertCanReadProject(projectId, user);
     return this.prisma.projectMemory.findMany({
       where: {
         project_id: projectId,

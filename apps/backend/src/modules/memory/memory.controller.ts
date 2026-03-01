@@ -12,8 +12,8 @@ export class MemoryController {
 
   @Get()
   @Roles(UserRole.ADMIN, UserRole.OWNER)
-  list(@Query('project_id') projectId: string, @Query('phase') phase?: PhaseType) {
-    return this.memoryService.list(projectId, phase);
+  list(@Query('project_id') projectId: string, @Query('phase') phase: PhaseType | undefined, @Req() req: { user?: AuthUser }) {
+    return this.memoryService.list(projectId, phase, req.user ?? {});
   }
 
   @Post()

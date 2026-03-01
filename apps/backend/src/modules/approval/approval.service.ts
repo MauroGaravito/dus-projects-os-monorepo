@@ -13,6 +13,7 @@ import {
   ProjectState,
   UserRole,
 } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
 import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
@@ -224,10 +225,11 @@ export class ApprovalService {
     });
   }
 
-  async listByProject(projectId: string, phaseId?: string) {
+  async listByProject(projectId: string, phaseId: string | undefined, user: AuthUser) {
     if (!projectId) {
       throw new BadRequestException('Project id is required');
     }
+    await this.accessPolicy.assertCanReadProject(projectId, user);
 
     return this.prisma.approval.findMany({
       where: {

@@ -34,6 +34,15 @@ describe('ProjectScopedMutationGuard (http-e2e)', () => {
   let app: INestApplication;
 
   const prisma = {
+    user: {
+      findUnique: jest.fn(async ({ where }: { where: { user_id: string } }) => {
+        if (where.user_id === 'admin-1') return { role: UserRole.ADMIN, is_active: true };
+        if (where.user_id === 'owner-1' || where.user_id === 'owner-2') {
+          return { role: UserRole.OWNER, is_active: true };
+        }
+        return null;
+      }),
+    },
     project: {
       findUnique: jest.fn(async ({ where }: { where: { project_id: string } }) => {
         if (where.project_id === 'p1') {

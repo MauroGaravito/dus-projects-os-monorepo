@@ -5,11 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ExpenseState, PhaseStatus } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class ExpensesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   async createExpense(data: {
     project_id: string;
@@ -17,13 +22,17 @@ export class ExpensesService {
     amount: number;
     category: string;
     description: string;
-  }) {
+  }, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (!data.project_id || !data.category || !data.description) {
       throw new BadRequestException('Missing required expense fields');
     }
     if (data.amount <= 0) {
       throw new BadRequestException('Amount must be greater than zero');
     }
+    await this.accessPolicy.assertCanMutateProject(data.project_id, { userId: actorId });
 
     const project = await this.prisma.project.findUnique({
       where: { project_id: data.project_id },
@@ -57,11 +66,19 @@ export class ExpensesService {
     });
   }
 
-  async updateExpense(expenseId: string, data: { amount?: number; category?: string; description?: string; phase_id?: string }) {
+  async updateExpense(
+    expenseId: string,
+    data: { amount?: number; category?: string; description?: string; phase_id?: string },
+    actorId: string,
+  ) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const expense = await this.prisma.expense.findUnique({ where: { expense_id: expenseId } });
     if (!expense) {
       throw new NotFoundException('Expense not found');
     }
+    await this.accessPolicy.assertCanMutateProject(expense.project_id, { userId: actorId });
     if (expense.state !== ExpenseState.DRAFT) {
       throw new BadRequestException('Expense is not editable');
     }
@@ -109,11 +126,15 @@ export class ExpensesService {
     });
   }
 
-  async approveExpense(expenseId: string) {
+  async approveExpense(expenseId: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const expense = await this.prisma.expense.findUnique({ where: { expense_id: expenseId } });
     if (!expense) {
       throw new NotFoundException('Expense not found');
     }
+    await this.accessPolicy.assertCanMutateProject(expense.project_id, { userId: actorId });
     if (expense.state !== ExpenseState.DRAFT) {
       throw new BadRequestException('Expense is not in Draft');
     }
@@ -131,7 +152,10 @@ export class ExpensesService {
     });
   }
 
-  async rejectExpense(expenseId: string, reason: string) {
+  async rejectExpense(expenseId: string, reason: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (!reason) {
       throw new BadRequestException('Rejection reason required');
     }
@@ -140,6 +164,7 @@ export class ExpensesService {
     if (!expense) {
       throw new NotFoundException('Expense not found');
     }
+    await this.accessPolicy.assertCanMutateProject(expense.project_id, { userId: actorId });
     if (expense.state !== ExpenseState.DRAFT) {
       throw new BadRequestException('Expense is not in Draft');
     }
@@ -150,11 +175,15 @@ export class ExpensesService {
     });
   }
 
-  async markAsPaid(expenseId: string) {
+  async markAsPaid(expenseId: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const expense = await this.prisma.expense.findUnique({ where: { expense_id: expenseId } });
     if (!expense) {
       throw new NotFoundException('Expense not found');
     }
+    await this.accessPolicy.assertCanMutateProject(expense.project_id, { userId: actorId });
     if (expense.state !== ExpenseState.APPROVED) {
       throw new BadRequestException('Expense is not Approved');
     }
@@ -165,11 +194,12 @@ export class ExpensesService {
     });
   }
 
-  async getExpensesByProject(projectId: string) {
+  async getExpensesByProject(projectId: string, user: AuthUser) {
     const project = await this.prisma.project.findUnique({ where: { project_id: projectId } });
     if (!project) {
       throw new NotFoundException('Project not found');
     }
+    await this.accessPolicy.assertCanReadProject(projectId, user);
 
     return this.prisma.expense.findMany({
       where: { project_id: projectId },

@@ -1,10 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { SupportEventType } from '@prisma/client';
+import { AuthUser } from '../../auth/auth-user.type';
+import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 @Injectable()
 export class SupportEventService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accessPolicy: ProjectAccessPolicy,
+  ) {}
 
   async create(data: {
     project_id: string;
@@ -18,6 +23,7 @@ export class SupportEventService {
     }
 
     await this.ensureProjectExists(data.project_id);
+    await this.accessPolicy.assertCanMutateProject(data.project_id, { userId: data.created_by });
 
     return this.prisma.supportEvent.create({
       data: {
@@ -30,11 +36,12 @@ export class SupportEventService {
     });
   }
 
-  async findAll(projectId?: string) {
+  async findAll(projectId: string, user: AuthUser) {
     if (!projectId) {
       throw new BadRequestException('project_id is required');
     }
     await this.ensureProjectExists(projectId);
+    await this.accessPolicy.assertCanReadProject(projectId, user);
 
     return this.prisma.supportEvent.findMany({
       where: { project_id: projectId },
@@ -42,17 +49,25 @@ export class SupportEventService {
     });
   }
 
-  async findById(id: string) {
+  async findById(id: string, user: AuthUser) {
     const supportEvent = await this.prisma.supportEvent.findUnique({
       where: { support_event_id: id },
     });
     if (!supportEvent) {
       throw new NotFoundException('Support event not found');
     }
+    await this.accessPolicy.assertCanReadProject(supportEvent.project_id, user);
     return supportEvent;
   }
 
-  async update(id: string, data: { type?: SupportEventType; title?: string; description?: string }) {
+  async update(
+    id: string,
+    data: { type?: SupportEventType; title?: string; description?: string },
+    actorId: string,
+  ) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     if (data.type === undefined && data.title === undefined && data.description === undefined) {
       throw new BadRequestException('Nothing to update');
     }
@@ -63,6 +78,7 @@ export class SupportEventService {
     if (!existing) {
       throw new NotFoundException('Support event not found');
     }
+    await this.accessPolicy.assertCanMutateProject(existing.project_id, { userId: actorId });
 
     return this.prisma.supportEvent.update({
       where: { support_event_id: id },
@@ -74,13 +90,17 @@ export class SupportEventService {
     });
   }
 
-  async remove(id: string) {
+  async remove(id: string, actorId: string) {
+    if (!actorId) {
+      throw new BadRequestException('Actor is required');
+    }
     const existing = await this.prisma.supportEvent.findUnique({
       where: { support_event_id: id },
     });
     if (!existing) {
       throw new NotFoundException('Support event not found');
     }
+    await this.accessPolicy.assertCanMutateProject(existing.project_id, { userId: actorId });
     return this.prisma.supportEvent.delete({ where: { support_event_id: id } });
   }
 
