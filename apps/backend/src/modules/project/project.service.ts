@@ -381,8 +381,6 @@ export class ProjectService {
       project.phase === PhaseType.PMV &&
       pmvPhase.status === PhaseStatus.ACTIVE &&
       coreScopeComplete &&
-      approvedScope &&
-      approvedBudget &&
       !hasRequestedApprovals;
 
     return {

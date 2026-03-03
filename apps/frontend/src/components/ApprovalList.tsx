@@ -68,7 +68,7 @@ const EMPTY_SNAPSHOT: SnapshotFields = {
 };
 
 const APPROVAL_TYPE_LABELS: Record<string, string> = {
-  GO_NO_GO: "Go / No-Go (Proceed to PMV)",
+  GO_NO_GO: "Go / No-Go (Client approval to start BUILD)",
   SCOPE_APPROVAL: "Scope Approval",
   BUDGET_APPROVAL: "Budget Approval",
   FINAL_DELIVERY_APPROVAL: "Final Delivery Approval",
@@ -76,8 +76,8 @@ const APPROVAL_TYPE_LABELS: Record<string, string> = {
 };
 
 const APPROVAL_TYPES_BY_PHASE: Record<string, { value: string; label: string }[]> = {
-  ANALYSIS: [{ value: "GO_NO_GO", label: "Go / No-Go (Proceed to PMV)" }],
   PMV: [
+    { value: "GO_NO_GO", label: "Go / No-Go (Client approval to start BUILD)" },
     { value: "SCOPE_APPROVAL", label: "Scope Approval" },
     { value: "BUDGET_APPROVAL", label: "Budget Approval" },
   ],

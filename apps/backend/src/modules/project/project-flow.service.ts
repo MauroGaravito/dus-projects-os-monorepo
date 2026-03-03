@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ProjectState } from '@prisma/client';
+import { PhaseStatus, PhaseType, ProjectState } from '@prisma/client';
 import { ProjectAccessPolicy } from '../../common/access/project-access.policy';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ApprovalService } from '../approval/approval.service';
@@ -54,13 +54,31 @@ export class ProjectFlowService {
       if (!hasInitialPhase) {
         throw new BadRequestException('Initial phase not found');
       }
-      return this.prisma.project.update({
-        where: { project_id: projectId },
-        data: {
-          state: ProjectState.ACTIVE,
-          is_standby: false,
-          ...this.actorUpdate(actorId),
-        },
+
+      return this.prisma.$transaction(async (tx) => {
+        await tx.project.update({
+          where: { project_id: projectId },
+          data: {
+            state: ProjectState.ACTIVE,
+            phase: PhaseType.IDEA,
+            is_standby: false,
+            ...this.actorUpdate(actorId),
+          },
+        });
+
+        await tx.phase.updateMany({
+          where: {
+            project_id: projectId,
+            phase_type: PhaseType.IDEA,
+            status: PhaseStatus.NOT_STARTED,
+          },
+          data: {
+            status: PhaseStatus.ACTIVE,
+            ...this.actorUpdate(actorId),
+          },
+        });
+
+        return tx.project.findUnique({ where: { project_id: projectId } });
       });
     }
 

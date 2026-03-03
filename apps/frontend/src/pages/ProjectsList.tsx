@@ -159,7 +159,7 @@ export function ProjectsList() {
           <Grid container spacing={2}>
             {projects.map((project) => {
               const activePhase = project.phases?.find((phase) => phase.status === "ACTIVE");
-              const phaseLabel = project.phase?.toUpperCase() ?? activePhase?.code ?? "-";
+              const phaseLabel = activePhase?.code ?? project.phase?.toUpperCase() ?? "-";
               return (
                 <Grid item xs={12} md={6} lg={4} key={project.project_id}>
                   <Card variant="outlined" className={`project-card ${getStateClass(project.state)}`}>

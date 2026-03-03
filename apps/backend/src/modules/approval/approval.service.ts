@@ -25,7 +25,7 @@ export class ApprovalService {
   ) {}
 
   private readonly approvalPhaseMap: Record<ApprovalType, PhaseType> = {
-    [ApprovalType.GO_NO_GO]: PhaseType.ANALYSIS,
+    [ApprovalType.GO_NO_GO]: PhaseType.PMV,
     [ApprovalType.SCOPE_APPROVAL]: PhaseType.PMV,
     [ApprovalType.BUDGET_APPROVAL]: PhaseType.PMV,
     [ApprovalType.FINAL_DELIVERY_APPROVAL]: PhaseType.BUILD,

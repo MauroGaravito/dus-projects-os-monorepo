@@ -52,6 +52,7 @@ import { SkillPanelByPhase } from "../components/SkillPanelByPhase";
 import { SkillPhase } from "../api/skills.api";
 import { MemoryViewer } from "../components/MemoryViewer";
 import { AiProfilePanel } from "../components/AiProfilePanel";
+import { PhaseJourneyPanel } from "../features/dus-agent/PhaseJourneyPanel";
 
 function getUserIdFromToken() {
   const token = getToken();
@@ -173,10 +174,10 @@ export function ProjectDetail() {
   const analysisPhase = phases.find((phase) => phase.code === "ANALYSIS");
   const pmvPhase = phases.find((phase) => phase.code === "PMV");
   const buildPhase = phases.find((phase) => phase.code === "BUILD");
+  const activePhase = phases.find((phase) => phase.status === "ACTIVE");
+  const phaseDisplay = activePhase?.code ?? project?.phase ?? "IDEA";
   const selectedApprovalPhaseId =
-    approvalType === "GO_NO_GO"
-      ? analysisPhase?.id
-      : approvalType.includes("SCOPE") || approvalType.includes("BUDGET")
+    approvalType === "GO_NO_GO" || approvalType.includes("SCOPE") || approvalType.includes("BUDGET")
         ? pmvPhase?.id
         : approvalType.includes("FINAL") || approvalType.includes("CHANGE")
           ? buildPhase?.id
@@ -303,7 +304,7 @@ export function ProjectDetail() {
       setSuccess(okMessage);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed");
+      setError(getErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -475,6 +476,15 @@ export function ProjectDetail() {
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
     [approvals],
   );
+  const buildGateApproved = Boolean(
+    pmvPhase?.id &&
+      approvals.some(
+        (approval) =>
+          approval.phase_id === pmvPhase.id &&
+          approval.approval_type === "GO_NO_GO" &&
+          approval.status === "APPROVED",
+      ),
+  );
 
   const switchView = (view: "overview" | "governance" | "approvals" | "ai") => {
     setSearchParams({ view });
@@ -510,7 +520,7 @@ export function ProjectDetail() {
 
         <Typography variant="h4">{project.name}</Typography>
         <Typography color="text.secondary">
-          {project.project_code} | State: {project.state} | Phase: {project.phase}
+          {project.project_code} | State: {project.state} | Phase: {phaseDisplay}
         </Typography>
 
         {error && <Alert severity="error">{error}</Alert>}
@@ -525,7 +535,7 @@ export function ProjectDetail() {
               <CardContent>
                 <Typography color="text.secondary" variant="body2">Project State</Typography>
                 <Typography variant="h5">{project.state}</Typography>
-                <Typography color="text.secondary" variant="body2">Phase {project.phase}</Typography>
+                <Typography color="text.secondary" variant="body2">Phase {phaseDisplay}</Typography>
               </CardContent>
             </Card>
           </Grid>
@@ -707,34 +717,22 @@ export function ProjectDetail() {
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">AI Orchestration by Phase</Typography>
-              <Typography color="text.secondary" variant="body2">
-                The backend enforces tools by phase and requires explicit user approval before AI assistance.
-              </Typography>
-              <TextField select label="Phase" value={aiPhase} onChange={(e) => setAiPhase(e.target.value as AiPhase)}>
-                <MenuItem value="IDEA">IDEA</MenuItem>
-                <MenuItem value="ANALYSIS">ANALYSIS</MenuItem>
-                <MenuItem value="PMV">PMV</MenuItem>
-                <MenuItem value="BUILD">BUILD</MenuItem>
-                <MenuItem value="SUPPORT">SUPPORT</MenuItem>
-              </TextField>
+              <PhaseJourneyPanel
+                selectedAiPhase={aiPhase}
+                projectPhase={phaseDisplay}
+                phases={project.phases}
+                tools={aiCapabilities?.tools ?? []}
+                selectedTools={aiSelectedTools}
+                onSelectPhase={(phase) => setAiPhase(phase)}
+                onToggleTool={toggleAiTool}
+                buildGateApproved={buildGateApproved}
+              />
               <Typography variant="body2">
                 LLM profile: <strong>{aiCapabilities?.llm_profile ?? "..."}</strong>
               </Typography>
-              <Stack direction={{ xs: "column", md: "row" }} spacing={1} flexWrap="wrap">
-                {(aiCapabilities?.tools ?? []).map((tool) => {
-                  const selected = aiSelectedTools.includes(tool.id);
-                  return (
-                    <Button
-                      key={tool.id}
-                      size="small"
-                      variant={selected ? "contained" : "outlined"}
-                      onClick={() => toggleAiTool(tool.id)}
-                    >
-                      {tool.label}
-                    </Button>
-                  );
-                })}
-              </Stack>
+              <Alert severity="info">
+                Suggested workspace for generated implementation artifacts: <strong>agent-workspace/</strong>
+              </Alert>
               <TextField
                 label="Ask AI for this phase"
                 multiline
@@ -853,7 +851,7 @@ export function ProjectDetail() {
               <Typography variant="h6">Approvals</Typography>
               <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
                 <TextField select label="Approval Type" value={approvalType} onChange={(e) => setApprovalType(e.target.value)}>
-                  <MenuItem value="GO_NO_GO">GO_NO_GO</MenuItem>
+                  <MenuItem value="GO_NO_GO">GO_NO_GO (Client gate for BUILD)</MenuItem>
                   <MenuItem value="SCOPE_APPROVAL">SCOPE_APPROVAL</MenuItem>
                   <MenuItem value="BUDGET_APPROVAL">BUDGET_APPROVAL</MenuItem>
                   <MenuItem value="FINAL_DELIVERY_APPROVAL">FINAL_DELIVERY_APPROVAL</MenuItem>
@@ -892,9 +890,9 @@ export function ProjectDetail() {
                           onClick={() =>
                             withAction(
                               () =>
-                                requestApproval(approval.approval_id, {
+                                  requestApproval(approval.approval_id, {
                                   request_summary: "Formal request from MVP governance flow.",
-                                  snapshot_data: { project_state: project.state, project_phase: project.phase },
+                                  snapshot_data: { project_state: project.state, project_phase: phaseDisplay },
                                   requested_by: currentUserId || undefined,
                                 }).then(() => Promise.resolve()),
                               "Approval requested",

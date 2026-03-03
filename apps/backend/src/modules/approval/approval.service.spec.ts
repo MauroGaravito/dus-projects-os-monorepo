@@ -55,7 +55,7 @@ describe('ApprovalService', () => {
     prisma.phase.findUnique.mockResolvedValue({
       phase_id: 'ph1',
       project_id: 'p1',
-      phase_type: PhaseType.PMV,
+      phase_type: PhaseType.ANALYSIS,
       status: PhaseStatus.ACTIVE,
     });
 
@@ -69,7 +69,7 @@ describe('ApprovalService', () => {
     prisma.phase.findUnique.mockResolvedValue({
       phase_id: 'ph1',
       project_id: 'p1',
-      phase_type: PhaseType.ANALYSIS,
+      phase_type: PhaseType.PMV,
       status: PhaseStatus.ACTIVE,
     });
     prisma.approval.findFirst.mockResolvedValue({ approval_id: 'a1' });
@@ -199,7 +199,7 @@ describe('ApprovalService', () => {
     prisma.phase.findUnique.mockResolvedValue({
       phase_id: 'ph1',
       project_id: 'p1',
-      phase_type: PhaseType.ANALYSIS,
+      phase_type: PhaseType.PMV,
       status: PhaseStatus.COMPLETED,
     });
 

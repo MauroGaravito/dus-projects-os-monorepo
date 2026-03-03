@@ -13,11 +13,9 @@ import {
 import { getAnalysis } from "../api/analysis.api";
 import { getErrorMessage } from "../api/axios";
 import { Project } from "../types/project";
-import { Approval } from "../types/approval";
 
 interface PhaseListProps {
   project: Project;
-  approvals?: Approval[];
   onActivate: (phaseId: string) => void;
   onComplete: (phaseId: string) => void;
   onBlock: (phaseId: string, reason: string) => void;
@@ -25,7 +23,7 @@ interface PhaseListProps {
   busy?: boolean;
 }
 
-export function PhaseList({ project, approvals, onActivate, onComplete, onBlock, onUnblock, busy }: PhaseListProps) {
+export function PhaseList({ project, onActivate, onComplete, onBlock, onUnblock, busy }: PhaseListProps) {
   const [phaseId, setPhaseId] = useState("");
   const [reason, setReason] = useState("");
   const [analysisSummary, setAnalysisSummary] = useState<{
@@ -42,15 +40,6 @@ export function PhaseList({ project, approvals, onActivate, onComplete, onBlock,
   const currentPhase = activePhase?.code ?? "-";
   const currentState = project.state;
   const selectedPhase = phases.find((phase) => phase.id === phaseId);
-  const analysisPhase = phases.find((phase) => phase.code === "ANALYSIS");
-  const goNoGoApproval = (approvals ?? []).find(
-    (approval) =>
-      approval.approval_type === "GO_NO_GO" &&
-      approval.status === "APPROVED" &&
-      (!analysisPhase || approval.phase_id === analysisPhase.id),
-  );
-  const requiresGoNoGo = selectedPhase?.code === "PMV" && activePhase?.code === "ANALYSIS";
-  const goNoGoBlocked = requiresGoNoGo && !goNoGoApproval;
   const canActivatePhase = selectedPhase ? selectedPhase.status === "NOT_STARTED" : true;
   const isProjectActive = project.state === "ACTIVE";
   const isPhaseActionsDisabled = !isProjectActive;
@@ -229,7 +218,7 @@ export function PhaseList({ project, approvals, onActivate, onComplete, onBlock,
                 <Button
                   variant="contained"
                   onClick={() => onActivate(phaseId)}
-                  disabled={!phaseId.trim() || busy || isPhaseActionsDisabled || !canActivatePhase || goNoGoBlocked}
+                  disabled={!phaseId.trim() || busy || isPhaseActionsDisabled || !canActivatePhase}
                 >
                   Activate
                 </Button>
@@ -259,12 +248,6 @@ export function PhaseList({ project, approvals, onActivate, onComplete, onBlock,
             </div>
           </div>
         </div>
-
-        {goNoGoBlocked ? (
-          <Alert severity="warning" className="phase-control__notice">
-            An approved GO / NO-GO decision is required to proceed.
-          </Alert>
-        ) : null}
 
         {!isProjectActive ? (
           <Alert severity="info" className="phase-control__notice">

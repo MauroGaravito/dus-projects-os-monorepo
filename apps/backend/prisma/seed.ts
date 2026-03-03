@@ -243,7 +243,7 @@ async function ensureDemoProject(ownerId: string) {
   const existingGoNoGo = await prisma.approval.findFirst({
     where: {
       project_id: project.project_id,
-      phase_id: analysisPhase.phase_id,
+      phase_id: pmvPhase.phase_id,
       approval_type: ApprovalType.GO_NO_GO,
       status: ApprovalStatus.APPROVED,
     },
@@ -252,17 +252,17 @@ async function ensureDemoProject(ownerId: string) {
     await prisma.approval.create({
       data: {
         project_id: project.project_id,
-        phase_id: analysisPhase.phase_id,
+        phase_id: pmvPhase.phase_id,
         approval_type: ApprovalType.GO_NO_GO,
         status: ApprovalStatus.APPROVED,
         requested_by: ownerId,
         requested_at: new Date(),
-        request_summary: 'Governance analysis completed and reviewed.',
-        snapshot_data: { phase: 'ANALYSIS' },
+        request_summary: 'Client approved PMV package for BUILD execution.',
+        snapshot_data: { phase: 'PMV' },
         decided_by: ownerId,
         decided_at: new Date(),
         decision: ApprovalDecision.APPROVED,
-        decision_comment: 'Approved for PMV progression.',
+        decision_comment: 'Approved to begin BUILD.',
       },
     });
   }

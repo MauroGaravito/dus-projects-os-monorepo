@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ProjectState } from '@prisma/client';
+import { PhaseStatus, PhaseType, ProjectState } from '@prisma/client';
 import { ProjectFlowService } from './project-flow.service';
 
 describe('ProjectFlowService', () => {
@@ -8,6 +8,10 @@ describe('ProjectFlowService', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
     },
+    phase: {
+      updateMany: jest.fn(),
+    },
+    $transaction: jest.fn(),
   };
   const phaseService = {
     hasInitialPhase: jest.fn(),
@@ -30,6 +34,15 @@ describe('ProjectFlowService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
+    prisma.$transaction.mockImplementation(async (arg: unknown) => {
+      if (typeof arg === 'function') {
+        return arg({
+          project: prisma.project,
+          phase: prisma.phase,
+        });
+      }
+      return Promise.all(arg as Promise<unknown>[]);
+    });
   });
 
   it('throws 404 when project does not exist', async () => {
@@ -62,12 +75,32 @@ describe('ProjectFlowService', () => {
     });
     phaseService.hasInitialPhase.mockResolvedValue(true);
     prisma.project.update.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
+    prisma.project.findUnique.mockResolvedValueOnce({
+      project_id: 'p1',
+      state: ProjectState.DRAFT,
+      project_code: 'PRJ-2026-0001',
+      name: 'Project',
+      owner_id: 'u1',
+    });
+    prisma.project.findUnique.mockResolvedValueOnce({
+      project_id: 'p1',
+      state: ProjectState.ACTIVE,
+      phase: PhaseType.IDEA,
+    });
 
     await service.transition('p1', 'activate', undefined, 'u1');
 
     expect(prisma.project.update).toHaveBeenCalledWith({
       where: { project_id: 'p1' },
-      data: { state: ProjectState.ACTIVE, is_standby: false, updated_by: 'u1' },
+      data: { state: ProjectState.ACTIVE, phase: PhaseType.IDEA, is_standby: false, updated_by: 'u1' },
+    });
+    expect(prisma.phase.updateMany).toHaveBeenCalledWith({
+      where: {
+        project_id: 'p1',
+        phase_type: PhaseType.IDEA,
+        status: PhaseStatus.NOT_STARTED,
+      },
+      data: { status: PhaseStatus.ACTIVE, updated_by: 'u1' },
     });
   });
 

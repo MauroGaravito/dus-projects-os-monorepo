@@ -77,25 +77,27 @@ export class PhaseService {
       if (!analysis || analysis.decision !== AnalysisDecision.PROCEED_TO_MVP) {
         throw new BadRequestException('PMV requires analysis decision PROCEED_TO_MVP');
       }
+    }
 
-      const analysisPhase = await this.prisma.phase.findFirst({
-        where: { project_id: phase.project_id, phase_type: PhaseType.ANALYSIS },
+    if (phase.phase_type === PhaseType.BUILD) {
+      const pmvPhase = await this.prisma.phase.findFirst({
+        where: { project_id: phase.project_id, phase_type: PhaseType.PMV },
         select: { phase_id: true },
       });
-      if (!analysisPhase) {
-        throw new BadRequestException('Analysis phase not found');
+      if (!pmvPhase) {
+        throw new BadRequestException('PMV phase not found');
       }
 
-      const hasApprovedGoNoGo = await this.prisma.approval.count({
+      const hasApprovedBuildGate = await this.prisma.approval.count({
         where: {
           project_id: phase.project_id,
-          phase_id: analysisPhase.phase_id,
+          phase_id: pmvPhase.phase_id,
           approval_type: ApprovalType.GO_NO_GO,
           status: ApprovalStatus.APPROVED,
         },
       });
-      if (hasApprovedGoNoGo === 0) {
-        throw new BadRequestException('PMV requires approved GO_NO_GO');
+      if (hasApprovedBuildGate === 0) {
+        throw new BadRequestException('BUILD requires approved GO_NO_GO from PMV');
       }
     }
 
@@ -238,31 +240,6 @@ export class PhaseService {
       });
       if (!analysis) {
         throw new BadRequestException('Analysis not found');
-      }
-    }
-
-    if (phase.phase_type === PhaseType.PMV) {
-      const [scopeApproval, budgetApproval] = await Promise.all([
-        this.prisma.approval.count({
-          where: {
-            project_id: phase.project_id,
-            phase_id: phase.phase_id,
-            approval_type: ApprovalType.SCOPE_APPROVAL,
-            status: ApprovalStatus.APPROVED,
-          },
-        }),
-        this.prisma.approval.count({
-          where: {
-            project_id: phase.project_id,
-            phase_id: phase.phase_id,
-            approval_type: ApprovalType.BUDGET_APPROVAL,
-            status: ApprovalStatus.APPROVED,
-          },
-        }),
-      ]);
-
-      if (scopeApproval === 0 || budgetApproval === 0) {
-        throw new BadRequestException('PMV requires approved scope and budget approvals');
       }
     }
 
