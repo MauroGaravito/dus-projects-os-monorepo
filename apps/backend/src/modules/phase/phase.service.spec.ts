@@ -22,6 +22,7 @@ describe('PhaseService', () => {
   };
   const milestoneService = {
     hasOpenMilestones: jest.fn(),
+    hasMilestones: jest.fn(),
   };
   const approvalService = {
     hasPendingApprovalsForPhase: jest.fn(),
@@ -40,6 +41,7 @@ describe('PhaseService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     accessPolicy.assertCanMutateProject.mockResolvedValue(undefined);
+    milestoneService.hasMilestones.mockResolvedValue(true);
     prisma.$transaction.mockImplementation(async (arg: unknown) => {
       if (typeof arg === 'function') {
         return arg({
@@ -315,6 +317,24 @@ describe('PhaseService', () => {
       where: { phase_id: 'ph1' },
       data: { status: PhaseStatus.COMPLETED, updated_by: 'u1' },
     });
+  });
+
+  it('rejects PMV completion when no milestones exist', async () => {
+    prisma.phase.findUnique.mockResolvedValue({
+      phase_id: 'ph3',
+      project_id: 'p1',
+      phase_type: PhaseType.PMV,
+      status: PhaseStatus.ACTIVE,
+      scope_definition: 'scope',
+      in_scope: 'in',
+      out_of_scope: 'out',
+      acceptance_criteria: 'criteria',
+      pmv_deliverables: 'deliverables',
+    });
+    prisma.project.findUnique.mockResolvedValue({ project_id: 'p1', state: ProjectState.ACTIVE });
+    milestoneService.hasMilestones.mockResolvedValue(false);
+
+    await expect(service.complete('ph3', undefined, 'u1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects idea update when phase is not IDEA', async () => {

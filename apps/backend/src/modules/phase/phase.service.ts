@@ -222,6 +222,13 @@ export class PhaseService {
       throw new BadRequestException('Phase is not Active');
     }
 
+    if (phase.phase_type === PhaseType.PMV) {
+      const hasAnyMilestones = await this.milestoneService.hasMilestones(phase.phase_id);
+      if (!hasAnyMilestones) {
+        throw new BadRequestException('PMV requires at least one milestone before completion');
+      }
+    }
+
     const hasOpenMilestones = await this.milestoneService.hasOpenMilestones(phase.phase_id);
     if (hasOpenMilestones) {
       throw new BadRequestException('Open milestones exist');

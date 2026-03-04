@@ -311,4 +311,11 @@ export class MilestoneService {
     });
     return count > 0;
   }
+
+  async hasMilestones(phaseId: string) {
+    const count = await this.prisma.milestone.count({
+      where: { phase_id: phaseId },
+    });
+    return count > 0;
+  }
 }

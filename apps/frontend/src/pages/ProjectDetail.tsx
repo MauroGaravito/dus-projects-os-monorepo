@@ -53,6 +53,8 @@ import { SkillPhase } from "../api/skills.api";
 import { MemoryViewer } from "../components/MemoryViewer";
 import { AiProfilePanel } from "../components/AiProfilePanel";
 import { PhaseJourneyPanel } from "../features/dus-agent/PhaseJourneyPanel";
+import { Milestone } from "../types/milestone";
+import { completeMilestone, createMilestone, listMilestones } from "../api/milestones.api";
 
 function getUserIdFromToken() {
   const token = getToken();
@@ -166,6 +168,20 @@ export function ProjectDetail() {
   const [aiContext, setAiContext] = useState<PhaseAiContext | null>(null);
   const [aiResponse, setAiResponse] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const [governancePhase, setGovernancePhase] = useState<AiPhase>("IDEA");
+  const [analysisStep, setAnalysisStep] = useState(0);
+  const [decisionSummaryPrompt, setDecisionSummaryPrompt] = useState("");
+  const [decisionSummaryApproval, setDecisionSummaryApproval] = useState(false);
+  const [pmvAiPrompt, setPmvAiPrompt] = useState("");
+  const [pmvAiApproval, setPmvAiApproval] = useState(false);
+  const [pmvAiResponse, setPmvAiResponse] = useState("");
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [pmvMilestoneName, setPmvMilestoneName] = useState("");
+  const [pmvMilestoneTargetDate, setPmvMilestoneTargetDate] = useState("");
+  const [pmvMilestoneNotes, setPmvMilestoneNotes] = useState("");
+  const [pmvMilestoneAiPrompt, setPmvMilestoneAiPrompt] = useState("");
+  const [pmvMilestoneAiApproval, setPmvMilestoneAiApproval] = useState(false);
+  const [pmvMilestoneAiResponse, setPmvMilestoneAiResponse] = useState("");
 
   const phases =
     project?.phases?.filter((phase) => ["IDEA", "ANALYSIS", "PMV", "BUILD", "SUPPORT"].includes(phase.code)) ??
@@ -205,21 +221,28 @@ export function ProjectDetail() {
     if (!projectId) return;
     setLoading(true);
     try {
-      const [projectData, approvalsData, readinessData, ideaData, analysisData] = await Promise.all([
+      const [projectData, approvalsData, readinessData, ideaData, analysisData, milestoneData] = await Promise.all([
         getProject(projectId),
         listApprovals(projectId),
         getPmvReadiness(projectId),
         getIdea(projectId).catch(() => null),
         getAnalysis(projectId).catch(() => null),
+        listMilestones(projectId).catch(() => []),
       ]);
 
       setProject(projectData);
       const projectPhase = (projectData.phase as AiPhase | undefined) ?? "IDEA";
+      const activeGovernancePhase = (projectData.phases?.find((phase) => phase.status === "ACTIVE")?.code ??
+        projectPhase) as AiPhase;
       if (["IDEA", "ANALYSIS", "PMV", "BUILD", "SUPPORT"].includes(projectPhase)) {
         setAiPhase(projectPhase);
       }
+      if (["IDEA", "ANALYSIS", "PMV", "BUILD", "SUPPORT"].includes(activeGovernancePhase)) {
+        setGovernancePhase(activeGovernancePhase);
+      }
       setApprovals(approvalsData);
       setReadiness(readinessData);
+      setMilestones(milestoneData);
 
       setIdeaDescription(ideaData?.description ?? "");
       const ideaPhaseData = projectData.phases?.find((phase) => phase.code === "IDEA");
@@ -294,6 +317,12 @@ export function ProjectDetail() {
     };
     loadPhaseAiData();
   }, [projectId, aiPhase]);
+
+  useEffect(() => {
+    if (governancePhase !== "ANALYSIS") {
+      setAnalysisStep(0);
+    }
+  }, [governancePhase]);
 
   const withAction = async (fn: () => Promise<void>, okMessage: string) => {
     setBusy(true);
@@ -443,6 +472,253 @@ export function ProjectDetail() {
       });
       setAiResponse(result.response);
     }, "AI assistance generated");
+  const handleAnalysisAiAssist = () =>
+    withAction(async () => {
+      if (!projectId) return;
+      if (!aiPrompt.trim()) throw new Error("Write a prompt for analysis support.");
+      if (!aiUserApproval) throw new Error("You must explicitly approve AI action first.");
+      const result = await assistPhaseAi(projectId, {
+        phase: "ANALYSIS",
+        prompt: aiPrompt.trim(),
+        approved_tools: aiSelectedTools,
+        user_approval: aiUserApproval,
+      });
+      setAiPhase("ANALYSIS");
+      setAiResponse(result.response);
+      const [capabilities, context] = await Promise.all([
+        getPhaseAiCapabilities(projectId, "ANALYSIS"),
+        getPhaseAiContext(projectId, "ANALYSIS"),
+      ]);
+      setAiCapabilities(capabilities);
+      setAiContext(context);
+    }, "ANALYSIS AI assistance generated");
+
+  const handleGenerateDecisionSummary = async () => {
+    if (!projectId) return;
+    if (!decisionSummaryApproval) {
+      setError("You must approve AI assistance to generate decision summary.");
+      return;
+    }
+    if (
+      !requirementsSummary.trim() &&
+      !technicalAnalysis.trim() &&
+      !riskAssessment.trim() &&
+      !costTimeEstimates.trim()
+    ) {
+      setError("Fill analysis refine fields before generating decision summary.");
+      return;
+    }
+
+    setAiLoading(true);
+    setError(null);
+    try {
+      const prompt =
+        `Generate a clear governance decision summary for ANALYSIS.\n` +
+        `Use this refined analysis:\n` +
+        `- Requirements Summary: ${requirementsSummary || "(empty)"}\n` +
+        `- Technical Analysis: ${technicalAnalysis || "(empty)"}\n` +
+        `- Risk Assessment: ${riskAssessment || "(empty)"}\n` +
+        `- Cost & Time Estimates: ${costTimeEstimates || "(empty)"}\n` +
+        `Additional user guidance: ${decisionSummaryPrompt || "(none)"}\n\n` +
+        `Output format:\n` +
+        `1) Decision recommendation (PROCEED_TO_MVP, HOLD, or CANCEL)\n` +
+        `2) One concise paragraph (4-6 lines) with rationale, major risks, and next action.`;
+
+      const result = await assistPhaseAi(projectId, {
+        phase: "ANALYSIS",
+        prompt,
+        approved_tools: aiSelectedTools,
+        user_approval: true,
+      });
+      setAiPhase("ANALYSIS");
+      setAiResponse(result.response);
+      setDecisionSummary(result.response.trim());
+      if (result.response.includes("PROCEED_TO_MVP")) {
+        setAnalysisDecision("PROCEED_TO_MVP");
+      } else if (result.response.includes("HOLD")) {
+        setAnalysisDecision("HOLD");
+      } else if (result.response.includes("CANCEL")) {
+        setAnalysisDecision("CANCEL");
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleGeneratePmvDraft = async () => {
+    if (!projectId) return;
+    if (!pmvAiApproval) {
+      setError("You must approve AI assistance to generate PMV setup.");
+      return;
+    }
+
+    setAiLoading(true);
+    setError(null);
+    try {
+      const prompt =
+        `Generate PMV setup fields using accumulated project context.\n` +
+        `Current PMV form values:\n` +
+        `- Duration Value: ${durationValue || "(empty)"}\n` +
+        `- Duration Unit: ${durationUnit || "(empty)"}\n` +
+        `- Estimated Budget: ${budgetAmount || "(empty)"}\n` +
+        `- Currency: ${budgetCurrency || "(empty)"}\n` +
+        `- Scope Definition: ${scopeDefinition || "(empty)"}\n` +
+        `- In Scope: ${inScope || "(empty)"}\n` +
+        `- Out of Scope: ${outOfScope || "(empty)"}\n` +
+        `- Acceptance Criteria: ${acceptanceCriteria || "(empty)"}\n` +
+        `- PMV Deliverables: ${pmvDeliverables || "(empty)"}\n` +
+        `Additional guidance from user: ${pmvAiPrompt || "(none)"}\n\n` +
+        `Return ONLY valid JSON with this shape:\n` +
+        `{\n` +
+        `  "scope_definition": "string",\n` +
+        `  "in_scope": "string",\n` +
+        `  "out_of_scope": "string",\n` +
+        `  "acceptance_criteria": "string",\n` +
+        `  "pmv_deliverables": "string",\n` +
+        `  "duration_value": "string",\n` +
+        `  "duration_unit": "days|weeks",\n` +
+        `  "estimated_budget_amount": "string",\n` +
+        `  "estimated_budget_currency": "string"\n` +
+        `}`;
+
+      const result = await assistPhaseAi(projectId, {
+        phase: "PMV",
+        prompt,
+        approved_tools: aiSelectedTools,
+        user_approval: true,
+      });
+
+      setAiPhase("PMV");
+      setAiResponse(result.response);
+      setPmvAiResponse(result.response);
+
+      const trimmed = result.response.trim();
+      const jsonCandidate =
+        (trimmed.startsWith("{") && trimmed.endsWith("}") ? trimmed : null) ??
+        (trimmed.match(/\{[\s\S]*\}/)?.[0] ?? null);
+
+      if (!jsonCandidate) {
+        setError("AI returned non-JSON content. Please refine the PMV guidance and retry.");
+        return;
+      }
+
+      const parsed = JSON.parse(jsonCandidate) as Record<string, string>;
+
+      if (typeof parsed.scope_definition === "string" && parsed.scope_definition.trim()) {
+        setScopeDefinition(parsed.scope_definition.trim());
+      }
+      if (typeof parsed.in_scope === "string" && parsed.in_scope.trim()) {
+        setInScope(parsed.in_scope.trim());
+      }
+      if (typeof parsed.out_of_scope === "string" && parsed.out_of_scope.trim()) {
+        setOutOfScope(parsed.out_of_scope.trim());
+      }
+      if (typeof parsed.acceptance_criteria === "string" && parsed.acceptance_criteria.trim()) {
+        setAcceptanceCriteria(parsed.acceptance_criteria.trim());
+      }
+      if (typeof parsed.pmv_deliverables === "string" && parsed.pmv_deliverables.trim()) {
+        setPmvDeliverables(parsed.pmv_deliverables.trim());
+      }
+      if (typeof parsed.duration_value === "string" && parsed.duration_value.trim()) {
+        setDurationValue(parsed.duration_value.trim());
+      }
+      if (
+        typeof parsed.duration_unit === "string" &&
+        (parsed.duration_unit.toLowerCase() === "days" || parsed.duration_unit.toLowerCase() === "weeks")
+      ) {
+        setDurationUnit(parsed.duration_unit.toLowerCase());
+      }
+      if (typeof parsed.estimated_budget_amount === "string" && parsed.estimated_budget_amount.trim()) {
+        setBudgetAmount(parsed.estimated_budget_amount.trim());
+      }
+      if (typeof parsed.estimated_budget_currency === "string" && parsed.estimated_budget_currency.trim()) {
+        setBudgetCurrency(parsed.estimated_budget_currency.trim().toUpperCase());
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleCreatePmvMilestone = () =>
+    withAction(async () => {
+      if (!pmvPhase?.id) return;
+      if (!pmvMilestoneName.trim()) throw new Error("Milestone name is required.");
+      await createMilestone({
+        project_id: projectId,
+        phase_id: pmvPhase.id,
+        phase_type: "PMV",
+        name: pmvMilestoneName.trim(),
+        target_date: pmvMilestoneTargetDate ? `${pmvMilestoneTargetDate}T00:00:00.000Z` : undefined,
+        notes: pmvMilestoneNotes.trim() || undefined,
+      });
+      setPmvMilestoneName("");
+      setPmvMilestoneTargetDate("");
+      setPmvMilestoneNotes("");
+    }, "PMV milestone created");
+
+  const handleCompletePmvMilestone = (milestoneId: string) =>
+    withAction(async () => {
+      await completeMilestone(milestoneId, "Completed in PMV workspace");
+    }, "PMV milestone completed");
+
+  const handleGeneratePmvMilestones = () =>
+    withAction(async () => {
+      if (!projectId) return;
+      if (!pmvPhase?.id) throw new Error("PMV phase is required.");
+      if (!pmvMilestoneAiApproval) throw new Error("Approve AI generation for PMV milestones first.");
+
+      const prompt =
+        `Generate PMV milestones based on accumulated context and PMV setup.\n` +
+        `Scope Definition: ${scopeDefinition || "(empty)"}\n` +
+        `In Scope: ${inScope || "(empty)"}\n` +
+        `Out of Scope: ${outOfScope || "(empty)"}\n` +
+        `Acceptance Criteria: ${acceptanceCriteria || "(empty)"}\n` +
+        `PMV Deliverables: ${pmvDeliverables || "(empty)"}\n` +
+        `Additional guidance: ${pmvMilestoneAiPrompt || "(none)"}\n\n` +
+        `Return ONLY valid JSON array with 3-7 milestones:\n` +
+        `[{"name":"string","target_date":"YYYY-MM-DD","notes":"string"}]`;
+
+      const result = await assistPhaseAi(projectId, {
+        phase: "PMV",
+        prompt,
+        approved_tools: aiSelectedTools,
+        user_approval: true,
+      });
+      setPmvMilestoneAiResponse(result.response);
+
+      const trimmed = result.response.trim();
+      const arrayCandidate =
+        (trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed : null) ??
+        (trimmed.match(/\[[\s\S]*\]/)?.[0] ?? null);
+      if (!arrayCandidate) {
+        throw new Error("AI did not return milestones JSON array.");
+      }
+
+      const parsed = JSON.parse(arrayCandidate) as Array<{
+        name?: string;
+        target_date?: string;
+        notes?: string;
+      }>;
+      const validMilestones = parsed.filter((item) => typeof item.name === "string" && item.name.trim());
+      if (!validMilestones.length) {
+        throw new Error("AI milestones are empty or invalid.");
+      }
+
+      for (const item of validMilestones) {
+        await createMilestone({
+          project_id: projectId,
+          phase_id: pmvPhase.id,
+          phase_type: "PMV",
+          name: item.name!.trim(),
+          target_date: item.target_date ? `${item.target_date}T00:00:00.000Z` : undefined,
+          notes: item.notes?.trim() || undefined,
+        });
+      }
+    }, "AI PMV milestones created");
 
   const canSaveIdea = Boolean(ideaDescription.trim() && problemStatement.trim() && initialIdea.trim() && earlyRisks.trim());
   const canSaveAnalysis = Boolean(
@@ -459,6 +735,14 @@ export function ProjectDetail() {
       pmvPhase?.id,
   );
   const canAskAi = Boolean(aiPrompt.trim() && aiUserApproval);
+  const pmvMilestones = milestones.filter((milestone) => milestone.phase_type === "PMV");
+  const hasPmvMilestones = pmvMilestones.length > 0;
+  const pmvMilestonesCompleted = hasPmvMilestones && pmvMilestones.every((milestone) => milestone.status === "COMPLETED");
+  const canCompletePhase = (phaseCode: string, phaseStatus: string) => {
+    if (phaseStatus !== "ACTIVE") return false;
+    if (phaseCode === "PMV") return pmvMilestonesCompleted;
+    return true;
+  };
   const currentSkillPhase = (["IDEA", "ANALYSIS", "PMV", "BUILD", "SUPPORT"].includes(project?.phase ?? "")
     ? (project?.phase ?? "IDEA")
     : "IDEA") as SkillPhase;
@@ -620,9 +904,14 @@ export function ProjectDetail() {
                   <Button disabled={busy || phase.status !== "NOT_STARTED"} onClick={() => withAction(() => activatePhase(phase.id).then(() => Promise.resolve()), `${phase.code} activated`)}>
                     Activate
                   </Button>
-                  <Button disabled={busy || phase.status !== "ACTIVE"} onClick={() => withAction(() => completePhase(phase.id).then(() => Promise.resolve()), `${phase.code} completed`)}>
+                  <Button disabled={busy || !canCompletePhase(phase.code, phase.status)} onClick={() => withAction(() => completePhase(phase.id).then(() => Promise.resolve()), `${phase.code} completed`)}>
                     Complete
                   </Button>
+                  {phase.code === "PMV" && phase.status === "ACTIVE" && !pmvMilestonesCompleted ? (
+                    <Typography color="text.secondary" variant="caption">
+                      Complete all PMV milestones first.
+                    </Typography>
+                  ) : null}
                   {phase.code === "BUILD" && phase.status === "ACTIVE" ? (
                     <Button variant="outlined" onClick={() => navigate(`/projects/${projectId}/build`)}>
                       Open Workspace
@@ -642,14 +931,25 @@ export function ProjectDetail() {
         <Card variant="outlined" sx={{ display: currentView === "governance" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
-              <Typography variant="h6">IDEA</Typography>
-              <TextField label="Problem Statement" multiline minRows={2} value={problemStatement} onChange={(e) => setProblemStatement(e.target.value)} />
-              <TextField label="Initial Idea" multiline minRows={2} value={initialIdea} onChange={(e) => setInitialIdea(e.target.value)} />
-              <TextField label="Early Risks" multiline minRows={2} value={earlyRisks} onChange={(e) => setEarlyRisks(e.target.value)} />
-              <TextField label="Idea Description" multiline minRows={3} value={ideaDescription} onChange={(e) => setIdeaDescription(e.target.value)} />
-              <Button variant="contained" disabled={!canSaveIdea || busy} onClick={handleSaveIdea}>
-                Save IDEA
-              </Button>
+              <Typography variant="h6">Focused Governance Workspace</Typography>
+              <Typography color="text.secondary" variant="body2">
+                Work on one phase at a time to reduce noise and keep a clear progression.
+              </Typography>
+              <Stack direction={{ xs: "column", md: "row" }} spacing={1} useFlexGap flexWrap="wrap">
+                {(["IDEA", "ANALYSIS", "PMV", "BUILD", "SUPPORT"] as AiPhase[]).map((phase) => {
+                  const phaseStatus = phases.find((item) => item.code === phase)?.status ?? "NOT_STARTED";
+                  return (
+                    <Button
+                      key={phase}
+                      variant={governancePhase === phase ? "contained" : "outlined"}
+                      onClick={() => setGovernancePhase(phase)}
+                    >
+                      {phase} ({phaseStatus})
+                    </Button>
+                  );
+                })}
+              </Stack>
+              <Alert severity="info">You are currently editing: {governancePhase}</Alert>
             </Stack>
           </CardContent>
         </Card>
@@ -657,63 +957,347 @@ export function ProjectDetail() {
         <Card variant="outlined" sx={{ display: currentView === "governance" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
-              <Typography variant="h6">ANALYSIS</Typography>
-              <TextField label="Requirements Summary" multiline minRows={2} value={requirementsSummary} onChange={(e) => setRequirementsSummary(e.target.value)} />
-              <TextField label="Technical Analysis" multiline minRows={2} value={technicalAnalysis} onChange={(e) => setTechnicalAnalysis(e.target.value)} />
-              <TextField label="Risk Assessment" multiline minRows={2} value={riskAssessment} onChange={(e) => setRiskAssessment(e.target.value)} />
-              <TextField label="Cost & Time Estimates" multiline minRows={2} value={costTimeEstimates} onChange={(e) => setCostTimeEstimates(e.target.value)} />
-              <TextField select label="Decision" value={analysisDecision} onChange={(e) => setAnalysisDecision(e.target.value as any)}>
-                <MenuItem value="PROCEED_TO_MVP">PROCEED_TO_MVP</MenuItem>
-                <MenuItem value="HOLD">HOLD</MenuItem>
-                <MenuItem value="CANCEL">CANCEL</MenuItem>
-              </TextField>
-              <TextField label="Decision Summary" multiline minRows={2} value={decisionSummary} onChange={(e) => setDecisionSummary(e.target.value)} />
-              <TextField select label="Confidence" value={confidenceLevel} onChange={(e) => setConfidenceLevel(e.target.value as any)}>
-                <MenuItem value="LOW">LOW</MenuItem>
-                <MenuItem value="MEDIUM">MEDIUM</MenuItem>
-                <MenuItem value="HIGH">HIGH</MenuItem>
-              </TextField>
-              <Button variant="contained" disabled={!canSaveAnalysis || busy} onClick={handleSaveAnalysis}>
-                Save ANALYSIS
-              </Button>
+              {governancePhase === "IDEA" ? (
+                <>
+                  <Typography variant="h6">IDEA</Typography>
+                  <TextField label="Problem Statement" multiline minRows={2} value={problemStatement} onChange={(e) => setProblemStatement(e.target.value)} />
+                  <TextField label="Initial Idea" multiline minRows={2} value={initialIdea} onChange={(e) => setInitialIdea(e.target.value)} />
+                  <TextField label="Early Risks" multiline minRows={2} value={earlyRisks} onChange={(e) => setEarlyRisks(e.target.value)} />
+                  <TextField label="Idea Description" multiline minRows={3} value={ideaDescription} onChange={(e) => setIdeaDescription(e.target.value)} />
+                  <Button variant="contained" disabled={!canSaveIdea || busy} onClick={handleSaveIdea}>
+                    Save IDEA
+                  </Button>
+                </>
+              ) : null}
+
+              {governancePhase === "ANALYSIS" ? (
+                <>
+                  <Typography variant="h6">ANALYSIS Workspace</Typography>
+                  <Alert severity="info">
+                    Guided flow: Context, then Ask AI, then Refine Analysis, then Decision and Save.
+                  </Alert>
+                  <Stack direction={{ xs: "column", md: "row" }} spacing={1} useFlexGap flexWrap="wrap">
+                    {[
+                      "1. Context",
+                      "2. Ask AI",
+                      "3. Refine",
+                      "4. Decision",
+                    ].map((stepLabel, index) => (
+                      <Button
+                        key={stepLabel}
+                        variant={analysisStep === index ? "contained" : "outlined"}
+                        onClick={() => setAnalysisStep(index)}
+                      >
+                        {stepLabel}
+                      </Button>
+                    ))}
+                  </Stack>
+
+                  {analysisStep === 0 ? (
+                    <>
+                      <Card variant="outlined">
+                        <CardContent>
+                          <Stack spacing={1}>
+                            <Typography variant="subtitle2">Context imported from IDEA</Typography>
+                            <Typography color="text.secondary" variant="body2">Problem: {problemStatement || "-"}</Typography>
+                            <Typography color="text.secondary" variant="body2">Initial idea: {initialIdea || "-"}</Typography>
+                            <Typography color="text.secondary" variant="body2">Early risks: {earlyRisks || "-"}</Typography>
+                          </Stack>
+                        </CardContent>
+                      </Card>
+                      <Card variant="outlined">
+                        <CardContent>
+                          <Typography variant="subtitle2">Cumulative Context (analysis scope)</Typography>
+                          <Box
+                            sx={{
+                              mt: 1,
+                              p: 1.5,
+                              border: "1px solid",
+                              borderColor: "divider",
+                              borderRadius: 1,
+                              maxHeight: 220,
+                              overflow: "auto",
+                              fontFamily: "monospace",
+                              fontSize: 12,
+                              whiteSpace: "pre-wrap",
+                            }}
+                          >
+                            {aiContext ? JSON.stringify(aiContext.cumulative_context, null, 2) : "Loading context..."}
+                          </Box>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : null}
+
+                  {analysisStep === 1 ? (
+                    <>
+                      <TextField
+                        label="Ask AI to help this analysis"
+                        multiline
+                        minRows={4}
+                        placeholder="Example: Build requirements, architecture options, key risks, and a realistic implementation estimate based on the current IDEA context."
+                        value={aiPrompt}
+                        onChange={(e) => setAiPrompt(e.target.value)}
+                      />
+                      <FormControlLabel
+                        control={<Checkbox checked={aiUserApproval} onChange={(e) => setAiUserApproval(e.target.checked)} />}
+                        label="I approve this analysis AI request"
+                      />
+                      <Button
+                        variant="outlined"
+                        disabled={busy || aiLoading || !aiPrompt.trim() || !aiUserApproval}
+                        onClick={handleAnalysisAiAssist}
+                      >
+                        Run AI for ANALYSIS
+                      </Button>
+                      <Typography color="text.secondary" sx={{ whiteSpace: "pre-wrap" }} variant="body2">
+                        {aiResponse || "No AI response yet for analysis."}
+                      </Typography>
+                    </>
+                  ) : null}
+
+                  {analysisStep === 2 ? (
+                    <>
+                      <TextField label="Requirements Summary" multiline minRows={2} value={requirementsSummary} onChange={(e) => setRequirementsSummary(e.target.value)} />
+                      <TextField label="Technical Analysis" multiline minRows={2} value={technicalAnalysis} onChange={(e) => setTechnicalAnalysis(e.target.value)} />
+                      <TextField label="Risk Assessment" multiline minRows={2} value={riskAssessment} onChange={(e) => setRiskAssessment(e.target.value)} />
+                      <TextField label="Cost & Time Estimates" multiline minRows={2} value={costTimeEstimates} onChange={(e) => setCostTimeEstimates(e.target.value)} />
+                      <Card variant="outlined">
+                        <CardContent>
+                          <Stack spacing={1.5}>
+                            <Typography variant="subtitle2">AI Decision Summary Assistant</Typography>
+                            <Typography color="text.secondary" variant="body2">
+                              Generate a clear decision summary based on your refined analysis, then adjust it in Step 4 if needed.
+                            </Typography>
+                            <TextField
+                              label="Optional guidance for summary"
+                              multiline
+                              minRows={2}
+                              placeholder="Example: prioritize low-risk rollout and highlight migration scope."
+                              value={decisionSummaryPrompt}
+                              onChange={(e) => setDecisionSummaryPrompt(e.target.value)}
+                            />
+                            <FormControlLabel
+                              control={
+                                <Checkbox
+                                  checked={decisionSummaryApproval}
+                                  onChange={(e) => setDecisionSummaryApproval(e.target.checked)}
+                                />
+                              }
+                              label="I approve AI generation for decision summary"
+                            />
+                            <Button
+                              variant="outlined"
+                              disabled={aiLoading || !decisionSummaryApproval}
+                              onClick={handleGenerateDecisionSummary}
+                            >
+                              Generate Decision Summary with AI
+                            </Button>
+                          </Stack>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : null}
+
+                  {analysisStep === 3 ? (
+                    <>
+                      <TextField select label="Decision" value={analysisDecision} onChange={(e) => setAnalysisDecision(e.target.value as any)}>
+                        <MenuItem value="PROCEED_TO_MVP">PROCEED_TO_MVP</MenuItem>
+                        <MenuItem value="HOLD">HOLD</MenuItem>
+                        <MenuItem value="CANCEL">CANCEL</MenuItem>
+                      </TextField>
+                      <TextField label="Decision Summary" multiline minRows={2} value={decisionSummary} onChange={(e) => setDecisionSummary(e.target.value)} />
+                      <TextField select label="Confidence" value={confidenceLevel} onChange={(e) => setConfidenceLevel(e.target.value as any)}>
+                        <MenuItem value="LOW">LOW</MenuItem>
+                        <MenuItem value="MEDIUM">MEDIUM</MenuItem>
+                        <MenuItem value="HIGH">HIGH</MenuItem>
+                      </TextField>
+                      <Button variant="contained" disabled={!canSaveAnalysis || busy} onClick={handleSaveAnalysis}>
+                        Save ANALYSIS
+                      </Button>
+                    </>
+                  ) : null}
+
+                  <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
+                    <Button
+                      variant="text"
+                      disabled={analysisStep === 0}
+                      onClick={() => setAnalysisStep((current) => Math.max(0, current - 1))}
+                    >
+                      Previous Step
+                    </Button>
+                    <Button
+                      variant="contained"
+                      disabled={analysisStep === 3}
+                      onClick={() => setAnalysisStep((current) => Math.min(3, current + 1))}
+                    >
+                      Next Step
+                    </Button>
+                  </Stack>
+                </>
+              ) : null}
+
+              {governancePhase === "PMV" ? (
+                <>
+                  <Typography variant="h6">PMV Setup</Typography>
+                  <Card variant="outlined">
+                    <CardContent>
+                      <Stack spacing={1.5}>
+                        <Typography variant="subtitle2">AI PMV Assistant</Typography>
+                        <Typography color="text.secondary" variant="body2">
+                          Uses accumulated context to propose PMV scope, boundaries, acceptance criteria, and deliverables.
+                        </Typography>
+                        <TextField
+                          label="Optional PMV guidance for AI"
+                          multiline
+                          minRows={2}
+                          placeholder="Example: prioritize quick client demo, minimize changes in FSDE core, focus on dus-fr module boundaries."
+                          value={pmvAiPrompt}
+                          onChange={(e) => setPmvAiPrompt(e.target.value)}
+                        />
+                        <FormControlLabel
+                          control={<Checkbox checked={pmvAiApproval} onChange={(e) => setPmvAiApproval(e.target.checked)} />}
+                          label="I approve AI generation for PMV setup"
+                        />
+                        <Button
+                          variant="outlined"
+                          disabled={aiLoading || !pmvAiApproval}
+                          onClick={handleGeneratePmvDraft}
+                        >
+                          Generate PMV Draft with AI
+                        </Button>
+                        <Typography color="text.secondary" sx={{ whiteSpace: "pre-wrap" }} variant="body2">
+                          {pmvAiResponse || "No PMV AI draft yet."}
+                        </Typography>
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                  <Grid container spacing={2}>
+                    <Grid item xs={12} md={3}>
+                      <TextField label="Duration Value" type="number" value={durationValue} onChange={(e) => setDurationValue(e.target.value)} fullWidth />
+                    </Grid>
+                    <Grid item xs={12} md={3}>
+                      <TextField select label="Duration Unit" value={durationUnit} onChange={(e) => setDurationUnit(e.target.value)} fullWidth>
+                        <MenuItem value="days">days</MenuItem>
+                        <MenuItem value="weeks">weeks</MenuItem>
+                      </TextField>
+                    </Grid>
+                    <Grid item xs={12} md={3}>
+                      <TextField label="Estimated Budget" type="number" value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} fullWidth />
+                    </Grid>
+                    <Grid item xs={12} md={3}>
+                      <TextField label="Currency" value={budgetCurrency} onChange={(e) => setBudgetCurrency(e.target.value)} fullWidth />
+                    </Grid>
+                  </Grid>
+                  <TextField label="Scope Definition" multiline minRows={2} value={scopeDefinition} onChange={(e) => setScopeDefinition(e.target.value)} />
+                  <TextField label="In Scope" multiline minRows={2} value={inScope} onChange={(e) => setInScope(e.target.value)} />
+                  <TextField label="Out of Scope" multiline minRows={2} value={outOfScope} onChange={(e) => setOutOfScope(e.target.value)} />
+                  <TextField label="Acceptance Criteria" multiline minRows={2} value={acceptanceCriteria} onChange={(e) => setAcceptanceCriteria(e.target.value)} />
+                  <TextField label="PMV Deliverables" multiline minRows={2} value={pmvDeliverables} onChange={(e) => setPmvDeliverables(e.target.value)} />
+                  <Card variant="outlined">
+                    <CardContent>
+                      <Stack spacing={1.5}>
+                        <Typography variant="subtitle2">PMV Milestones</Typography>
+                        <Alert severity={hasPmvMilestones ? "info" : "warning"}>
+                          PMV completion now requires milestones and all of them completed before moving to BUILD.
+                        </Alert>
+                        <Stack direction={{ xs: "column", md: "row" }} spacing={1}>
+                          <TextField
+                            label="Milestone Name"
+                            value={pmvMilestoneName}
+                            onChange={(e) => setPmvMilestoneName(e.target.value)}
+                            fullWidth
+                          />
+                          <TextField
+                            label="Target Date"
+                            type="date"
+                            InputLabelProps={{ shrink: true }}
+                            value={pmvMilestoneTargetDate}
+                            onChange={(e) => setPmvMilestoneTargetDate(e.target.value)}
+                          />
+                          <TextField
+                            label="Notes"
+                            value={pmvMilestoneNotes}
+                            onChange={(e) => setPmvMilestoneNotes(e.target.value)}
+                            fullWidth
+                          />
+                          <Button variant="contained" disabled={busy || !pmvMilestoneName.trim()} onClick={handleCreatePmvMilestone}>
+                            Add
+                          </Button>
+                        </Stack>
+
+                        <Typography variant="subtitle2">AI Milestone Generator</Typography>
+                        <TextField
+                          label="Optional guidance for milestones"
+                          multiline
+                          minRows={2}
+                          placeholder="Example: split milestones by architecture, migration, QA, and client demo."
+                          value={pmvMilestoneAiPrompt}
+                          onChange={(e) => setPmvMilestoneAiPrompt(e.target.value)}
+                        />
+                        <FormControlLabel
+                          control={<Checkbox checked={pmvMilestoneAiApproval} onChange={(e) => setPmvMilestoneAiApproval(e.target.checked)} />}
+                          label="I approve AI generation for PMV milestones"
+                        />
+                        <Button
+                          variant="outlined"
+                          disabled={busy || aiLoading || !pmvMilestoneAiApproval}
+                          onClick={handleGeneratePmvMilestones}
+                        >
+                          Generate Milestones with AI
+                        </Button>
+                        <Typography color="text.secondary" sx={{ whiteSpace: "pre-wrap" }} variant="body2">
+                          {pmvMilestoneAiResponse || "No AI milestone draft yet."}
+                        </Typography>
+
+                        {pmvMilestones.length ? (
+                          <Stack spacing={1}>
+                            {pmvMilestones.map((milestone) => (
+                              <Card key={milestone.milestone_id} variant="outlined">
+                                <CardContent>
+                                  <Stack direction={{ xs: "column", md: "row" }} spacing={1} justifyContent="space-between">
+                                    <Box>
+                                      <Typography variant="subtitle2">{milestone.name}</Typography>
+                                      <Typography color="text.secondary" variant="body2">
+                                        Status: {milestone.status} | Target: {milestone.target_date ? new Date(milestone.target_date).toLocaleDateString() : "-"}
+                                      </Typography>
+                                      <Typography color="text.secondary" variant="body2">{milestone.notes ?? "-"}</Typography>
+                                    </Box>
+                                    <Button
+                                      size="small"
+                                      variant="outlined"
+                                      disabled={busy || milestone.status === "COMPLETED"}
+                                      onClick={() => handleCompletePmvMilestone(milestone.milestone_id)}
+                                    >
+                                      Complete
+                                    </Button>
+                                  </Stack>
+                                </CardContent>
+                              </Card>
+                            ))}
+                          </Stack>
+                        ) : (
+                          <Typography color="text.secondary" variant="body2">No PMV milestones yet.</Typography>
+                        )}
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                  <Button variant="contained" disabled={!canSavePmv || busy} onClick={handleSavePmvSetup}>
+                    Save PMV Setup
+                  </Button>
+                </>
+              ) : null}
+
+              {governancePhase === "BUILD" || governancePhase === "SUPPORT" ? (
+                <Alert severity="info">
+                  This phase has a dedicated workspace. Use AI Control and Build views for execution and delivery workflows.
+                </Alert>
+              ) : null}
             </Stack>
           </CardContent>
         </Card>
 
-        <Card variant="outlined" sx={{ display: currentView === "governance" ? "block" : "none" }}>
-          <CardContent>
-            <Stack spacing={2}>
-              <Typography variant="h6">PMV Setup</Typography>
-              <Grid container spacing={2}>
-                <Grid item xs={12} md={3}>
-                  <TextField label="Duration Value" type="number" value={durationValue} onChange={(e) => setDurationValue(e.target.value)} fullWidth />
-                </Grid>
-                <Grid item xs={12} md={3}>
-                  <TextField select label="Duration Unit" value={durationUnit} onChange={(e) => setDurationUnit(e.target.value)} fullWidth>
-                    <MenuItem value="days">days</MenuItem>
-                    <MenuItem value="weeks">weeks</MenuItem>
-                  </TextField>
-                </Grid>
-                <Grid item xs={12} md={3}>
-                  <TextField label="Estimated Budget" type="number" value={budgetAmount} onChange={(e) => setBudgetAmount(e.target.value)} fullWidth />
-                </Grid>
-                <Grid item xs={12} md={3}>
-                  <TextField label="Currency" value={budgetCurrency} onChange={(e) => setBudgetCurrency(e.target.value)} fullWidth />
-                </Grid>
-              </Grid>
-              <TextField label="Scope Definition" multiline minRows={2} value={scopeDefinition} onChange={(e) => setScopeDefinition(e.target.value)} />
-              <TextField label="In Scope" multiline minRows={2} value={inScope} onChange={(e) => setInScope(e.target.value)} />
-              <TextField label="Out of Scope" multiline minRows={2} value={outOfScope} onChange={(e) => setOutOfScope(e.target.value)} />
-              <TextField label="Acceptance Criteria" multiline minRows={2} value={acceptanceCriteria} onChange={(e) => setAcceptanceCriteria(e.target.value)} />
-              <TextField label="PMV Deliverables" multiline minRows={2} value={pmvDeliverables} onChange={(e) => setPmvDeliverables(e.target.value)} />
-              <Button variant="contained" disabled={!canSavePmv || busy} onClick={handleSavePmvSetup}>
-                Save PMV Setup
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
-
-        <Card variant="outlined">
+        <Card variant="outlined" sx={{ display: currentView === "ai" ? "block" : "none" }}>
           <CardContent>
             <Stack spacing={2}>
               <Typography variant="h6">AI Orchestration by Phase</Typography>
@@ -835,7 +1419,7 @@ export function ProjectDetail() {
                 </Button>
                 <Button
                   variant="contained"
-                  disabled={!readiness?.can_complete_pmv || busy}
+                  disabled={!readiness?.can_complete_pmv || !pmvMilestonesCompleted || busy}
                   onClick={handleCompletePmv}
                 >
                   Complete PMV
